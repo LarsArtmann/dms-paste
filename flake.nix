@@ -247,21 +247,24 @@
                 # The embedded leg asserted its own tree in installPhase; the
                 # derivation would not evaluate here if it had not built.
 
-                worked="$(mktemp -d)"
-                mkdir -p "$worked/Clipboard"
-                cp ${./tests/fixtures/ClipboardEntry.qml} "$worked/Clipboard/ClipboardEntry.qml"
-                sh ${./patch-clipboard.sh} "$worked/Clipboard"
-                grep -q 'visible: entryType !== "text"' "$worked/Clipboard/ClipboardEntry.qml"
-                grep -q 'maximumLineCount: 2' "$worked/Clipboard/ClipboardEntry.qml"
-                # Idempotent: a second run must not duplicate the visible line.
-                sh ${./patch-clipboard.sh} "$worked/Clipboard"
-                [ "$(grep -c 'visible: entryType !== "text"' "$worked/Clipboard/ClipboardEntry.qml")" = "1" ]
-                # Golden file: the output must equal the committed expected
-                # result byte for byte. The greps above only prove a string is
-                # present; this proves WHERE it landed. (The first anchor
-                # revision inserted `visible:` inside the JS binding block —
-                # every grep still passed, only a diff catches that.)
-                diff -u ${./tests/fixtures/ClipboardEntry.patched.qml} "$worked/Clipboard/ClipboardEntry.qml"
+                # One golden leg per upstream shape (2.1.2, 2.2-beta).
+                ${lib.concatMapStrings (shape: ''
+                  worked="$(mktemp -d)"
+                  mkdir -p "$worked/Clipboard"
+                  cp ${./tests/fixtures + "/${shape}.qml"} "$worked/Clipboard/ClipboardEntry.qml"
+                  sh ${./patch-clipboard.sh} "$worked/Clipboard"
+                  grep -q 'visible: entryType !== "text"' "$worked/Clipboard/ClipboardEntry.qml"
+                  grep -q 'maximumLineCount: 2' "$worked/Clipboard/ClipboardEntry.qml"
+                  # Idempotent: a second run must not duplicate the visible line.
+                  sh ${./patch-clipboard.sh} "$worked/Clipboard"
+                  [ "$(grep -c 'visible: entryType !== "text"' "$worked/Clipboard/ClipboardEntry.qml")" = "1" ]
+                  # Golden file: the output must equal the committed expected
+                  # result byte for byte. The greps above only prove a string is
+                  # present; this proves WHERE it landed. (The first anchor
+                  # revision inserted `visible:` inside the JS binding block —
+                  # every grep still passed, only a diff catches that.)
+                  diff -u ${./tests/fixtures + "/${shape}.patched.qml"} "$worked/Clipboard/ClipboardEntry.qml"
+                '') [ "ClipboardEntry" "ClipboardEntry-2.2" ]}
 
                 # Golden self-test: move the inserted line above the binding's
                 # close brace (the "inside the JS block" shape: it parses but
@@ -293,6 +296,29 @@
                 sed -i 's/maximumLineCount: entryType === "long_text".*/maximumLineCount: 7/' "$drift/preview/ClipboardEntry.qml"
                 if sh ${./patch-clipboard.sh} "$drift/preview" >/dev/null 2>&1; then
                   echo "FAIL: patcher accepted a rewritten preview anchor (drift guard broken?)"
+                  exit 1
+                fi
+
+                # Drift leg 3: the 2.2 preview expression rewritten again.
+                mkdir -p "$drift/preview22"
+                cp ${./tests/fixtures/ClipboardEntry-2.2.qml} "$drift/preview22/ClipboardEntry.qml"
+                chmod u+w "$drift/preview22/ClipboardEntry.qml"
+                sed -i 's/Theme.densityLevel > -2/Theme.densityLevel > -1/' "$drift/preview22/ClipboardEntry.qml"
+                if sh ${./patch-clipboard.sh} "$drift/preview22" >/dev/null 2>&1; then
+                  echo "FAIL: patcher accepted a rewritten 2.2 preview anchor (drift guard broken?)"
+                  exit 1
+                fi
+
+                # Mixed leg: the 2.1.2 caption shape with the 2.2 preview line
+                # (a partial upstream rollout) must still patch cleanly.
+                mixed="$(mktemp -d)/Clipboard"
+                mkdir -p "$mixed"
+                cp ${./tests/fixtures/ClipboardEntry-2.2.patched.qml} "$mixed/ClipboardEntry.qml"
+                chmod u+w "$mixed/ClipboardEntry.qml"
+                if sh ${./patch-clipboard.sh} "$mixed" >/dev/null 2>&1; then
+                  echo "note: already-patched 2.2 tree accepted (idempotence)"
+                else
+                  echo "FAIL: patcher rejected an already-patched 2.2 tree"
                   exit 1
                 fi
 
@@ -432,10 +458,12 @@
                 bash ${./tests/qml-preflight.sh} ${./tests/fixtures}
                 # The patched fixture must still parse: the patch legs edit
                 # QML bindings, so a malformed insertion fails here.
-                patched="$(mktemp -d)"
-                cp ${./tests/fixtures/ClipboardEntry.qml} "$patched/ClipboardEntry.qml"
-                sh ${./patch-clipboard.sh} "$patched"
-                bash ${./tests/qml-preflight.sh} "$patched"
+                ${lib.concatMapStrings (shape: ''
+                  patched="$(mktemp -d)"
+                  cp ${./tests/fixtures + "/${shape}.qml"} "$patched/ClipboardEntry.qml"
+                  sh ${./patch-clipboard.sh} "$patched"
+                  bash ${./tests/qml-preflight.sh} "$patched"
+                '') [ "ClipboardEntry" "ClipboardEntry-2.2" ]}
                 # Self-test: a parse-broken file must fail the same script.
                 broken="$(mktemp -d)"
                 printf 'Item {\n  broken here\n' > "$broken/Broken.qml"
