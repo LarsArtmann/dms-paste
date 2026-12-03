@@ -1,10 +1,12 @@
-# Home-manager module wiring the paste workflow into DankMaterialShell.
+# Home-manager module wiring the paste workflow into Dux Shell (the shell
+# formerly shipped as DankMaterialShell; the HM option namespace is still
+# programs.dank-material-shell).
 #
 # Consumed as: homeModules.dms-paste (parameterized over the plugin source,
-# see flake.nix). REQUIRES the DankMaterialShell home-manager module to be
-# imported in the same closure — this module only ASSIGNS into
+# see flake.nix). REQUIRES the Dux Shell home-manager module to be imported
+# in the same closure — this module only ASSIGNS into
 # programs.dank-material-shell.*, it does not declare those options, so a
-# consumer that forgot the DMS module fails loudly at eval instead of
+# consumer that forgot the shell module fails loudly at eval instead of
 # silently configuring nothing.
 { pluginSrc }:
 {
@@ -17,7 +19,7 @@ let
 in
 {
   options.programs.dms-paste = {
-    enable = lib.mkEnableOption "PasteBot-style paste workflow for DankMaterialShell: clipboard-history direct-paste settings plus the ':s' snippets launcher plugin";
+    enable = lib.mkEnableOption "PasteBot-style paste workflow for Dux Shell: clipboard-history direct-paste settings plus the ':s' snippets launcher plugin";
 
     snippetsDir = lib.mkOption {
       type = lib.types.str;
@@ -38,6 +40,11 @@ in
       clipboardSettings.maxHistory = lib.mkDefault 100000;
 
       settings = {
+        # Upstream size presets (micro/compact/medium/large) replace the old
+        # 880x620 QML patch: "large" is the widest/tallest preset and shows
+        # the most entries. "compact" (upstream default) stays untouched for
+        # consumers that prefer the small modal.
+        clipboardSize = lib.mkDefault "large";
         # Enter/click on a clipboard-history entry pastes it directly into
         # the focused window (DMS synthesizes Ctrl+V via the compositor's
         # virtual-keyboard protocol). Without these, selecting only copies.
@@ -49,9 +56,9 @@ in
       };
 
       # Snippets launcher (PasteBot cmd+shift+C replacement): ":s" trigger
-      # in the spotlight, ":s > name" captures the live clipboard as a new
+      # in the launcher, ":s > name" captures the live clipboard as a new
       # snippet, ":s -name" trashes matching snippets. Paste actions reuse
-      # the DMS clipboard daemon (dms cl copy + send-paste) — no
+      # the shell's clipboard daemon (dms cl copy + send-paste) — no
       # wtype/ydotool/uinput.
       plugins.paste-snippets = {
         src = pluginSrc;

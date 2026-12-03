@@ -127,3 +127,41 @@ function updatedRecents(recentFiles, fileName) {
         next.length = 10;
     return next;
 }
+
+/**
+ * Normalize recents loaded from plugin state: keep only non-empty strings,
+ * drop duplicates (first occurrence wins), cap at 10. Anything that is not
+ * an array — a corrupt or older state file — becomes an empty list.
+ *
+ * @param {*} value - raw value read from `loadPluginState`
+ * @returns {string[]} safe most-recent-first filename list
+ */
+function sanitizeRecents(value) {
+    if (!Array.isArray(value))
+        return [];
+    const out = [];
+    for (let i = 0; i < value.length; i++) {
+        const name = value[i];
+        if (typeof name !== "string" || name.trim().length === 0)
+            continue;
+        if (out.indexOf(name) !== -1)
+            continue;
+        out.push(name);
+        if (out.length === 10)
+            break;
+    }
+    return out;
+}
+
+/**
+ * Recency-first copy of parsed scan records.
+ *
+ * @param {Array<{fileName: string, name: string}>} records - parsed snippets
+ * @param {string[]} recentFiles - most-recent-first filenames
+ * @returns {Array} new array (input untouched), recents first, then alphabetical
+ */
+function sortByRecency(records, recentFiles) {
+    return records.slice().sort(function (a, b) {
+        return recencyCompare(a, b, recentFiles);
+    });
+}

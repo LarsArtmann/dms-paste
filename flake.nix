@@ -52,9 +52,16 @@
           ++ extraModules;
         };
 
-      # Fake DMS package carrying the upstream-shaped QML the patcher
-      # targets; building patchDms over it exercises every sed/perl/grep
-      # guard against realistic text.
+      # Fake Dux Shell packages carrying the upstream-shaped QML the patcher
+      # targets. Both upstream packaging layouts are covered, and building
+      # patchDms over each exercises every perl/sed/grep guard against
+      # realistic text:
+      #   - installed: QML under $out/share/quickshell/dms (Dux Shell's own
+      #     flake package, patched in postInstall);
+      #   - embedded: quickshell/ beside a core/ source root (nixpkgs
+      #     dux-shell, which bakes quickshell/ into the binary via
+      #     `make sync-shell`, so patch.nix patches it in preBuild).
+      #
       # Non-nix formatting gate (markdown/json/yaml/dockerfile). dprint
       # resolves plugins from URLs at runtime, which the build sandbox
       # forbids — so the check swaps every plugin URL for a fetchurl'd
@@ -97,18 +104,38 @@
           touch "$out"
         '';
 
-      fakeDms =
+      fakeInstalledDms =
         pkgs:
         pkgs.stdenv.mkDerivation {
-          name = "dms-paste-fixture-dms";
+          name = "dms-paste-fixture-installed";
           dontUnpack = true;
           installPhase = ''
             runHook preInstall
             clipDir="$out/share/quickshell/dms/Modals/Clipboard"
             mkdir -p "$clipDir"
             cp ${./tests/fixtures/ClipboardEntry.qml} "$clipDir/ClipboardEntry.qml"
-            cp ${./tests/fixtures/ClipboardConstants.qml} "$clipDir/ClipboardConstants.qml"
             runHook postInstall
+          '';
+        };
+
+      fakeEmbeddedDms =
+        pkgs:
+        pkgs.stdenv.mkDerivation {
+          name = "dms-paste-fixture-embedded";
+          # Mirrors the nixpkgs dux-shell source root: build happens in
+          # core/, the QML source tree is its sibling quickshell/.
+          unpackPhase = ''
+            mkdir -p source/core source/quickshell/Modals/Clipboard
+            cp ${./tests/fixtures/ClipboardEntry.qml} source/quickshell/Modals/Clipboard/ClipboardEntry.qml
+            cd source/core
+          '';
+          dontBuild = true;
+          installPhase = ''
+            # patchDms' preBuild leg must have patched the sibling quickshell
+            # tree before the real package's `make sync-shell` would run.
+            grep -q 'visible: entryType !== "text"' ../quickshell/Modals/Clipboard/ClipboardEntry.qml
+            grep -q 'maximumLineCount: 2' ../quickshell/Modals/Clipboard/ClipboardEntry.qml
+            touch "$out"
           '';
         };
     in
@@ -170,6 +197,7 @@
                   dms.plugins.paste-snippets.settings.snippetsDir == "~/.local/share/snippets"
                 );
                 maxHistoryWired = toString (dms.clipboardSettings.maxHistory or null == 100000);
+                clipboardSizeWired = toString (dms.settings.clipboardSize or null == "large");
                 enterToPasteWired = toString (dms.settings.clipboardEnterToPaste or false);
                 clickToPasteWired = toString (dms.settings.clipboardClickToPaste or false);
                 visibleActionsWired = toString (dms.settings.clipboardVisibleEntryActions or [ ] == [ "pin" ]);
@@ -183,6 +211,7 @@
                 [ "$srcCarriesPluginJson" = "1" ] || { echo "FAIL: plugin src does not point at the plugin directory"; exit 1; }
                 [ "$snippetsDirWired" = "1" ] || { echo "FAIL: snippetsDir not wired into plugin settings"; exit 1; }
                 [ "$maxHistoryWired" = "1" ] || { echo "FAIL: clipboardSettings.maxHistory missing"; exit 1; }
+                [ "$clipboardSizeWired" = "1" ] || { echo "FAIL: settings.clipboardSize missing"; exit 1; }
                 [ "$enterToPasteWired" = "1" ] || { echo "FAIL: clipboardEnterToPaste missing"; exit 1; }
                 [ "$clickToPasteWired" = "1" ] || { echo "FAIL: clipboardClickToPaste missing"; exit 1; }
                 [ "$visibleActionsWired" = "1" ] || { echo "FAIL: clipboardVisibleEntryActions missing"; exit 1; }
@@ -191,9 +220,66 @@
                 touch "$out"
               '';
 
-          # Real build of patchDms over the fixture package: the inline grep
-          # guards fail this build if the patcher or its anchors regress.
-          patch-contract = patchDms pkgs (fakeDms pkgs);
+          # Real builds of patchDms over both fixture layouts: the grep guards
+          # inside patch-clipboard.sh fail these builds if the patcher or its
+          # anchors regress. Drift self-test legs then prove the guards bite:
+          # a doctored anchor must make the patcher fail, not no-op.
+          patch-contract =
+            pkgs.runCommand "dms-paste-patch-contract"
+              {
+                nativeBuildInputs = [
+                  pkgs.perl
+                  pkgs.gnused
+                  pkgs.gnugrep
+                ];
+                installed = patchDms pkgs (fakeInstalledDms pkgs);
+                embedded = patchDms pkgs (fakeEmbeddedDms pkgs);
+              }
+              ''
+                grep -q 'visible: entryType !== "text"' "$installed/share/quickshell/dms/Modals/Clipboard/ClipboardEntry.qml"
+                grep -q 'maximumLineCount: 2' "$installed/share/quickshell/dms/Modals/Clipboard/ClipboardEntry.qml"
+                # The embedded leg asserted its own tree in installPhase; the
+                # derivation would not evaluate here if it had not built.
+
+                worked="$(mktemp -d)"
+                mkdir -p "$worked/Clipboard"
+                cp ${./tests/fixtures/ClipboardEntry.qml} "$worked/Clipboard/ClipboardEntry.qml"
+                sh ${./patch-clipboard.sh} "$worked/Clipboard"
+                grep -q 'visible: entryType !== "text"' "$worked/Clipboard/ClipboardEntry.qml"
+                grep -q 'maximumLineCount: 2' "$worked/Clipboard/ClipboardEntry.qml"
+                # Idempotent: a second run must not duplicate the visible line.
+                sh ${./patch-clipboard.sh} "$worked/Clipboard"
+                [ "$(grep -c 'visible: entryType !== "text"' "$worked/Clipboard/ClipboardEntry.qml")" = "1" ]
+
+                # Drift leg 1: caption anchor renamed upstream.
+                drift="$(mktemp -d)"
+                mkdir -p "$drift/caption"
+                cp ${./tests/fixtures/ClipboardEntry.qml} "$drift/caption/ClipboardEntry.qml"
+                chmod u+w "$drift/caption/ClipboardEntry.qml"
+                sed -i 's/switch (entryType)/switch (entryKind)/' "$drift/caption/ClipboardEntry.qml"
+                if sh ${./patch-clipboard.sh} "$drift/caption" >/dev/null 2>&1; then
+                  echo "FAIL: patcher accepted a renamed caption anchor (drift guard broken?)"
+                  exit 1
+                fi
+
+                # Drift leg 2: preview anchor rewritten upstream.
+                mkdir -p "$drift/preview"
+                cp ${./tests/fixtures/ClipboardEntry.qml} "$drift/preview/ClipboardEntry.qml"
+                chmod u+w "$drift/preview/ClipboardEntry.qml"
+                sed -i 's/maximumLineCount: entryType === "long_text".*/maximumLineCount: 7/' "$drift/preview/ClipboardEntry.qml"
+                if sh ${./patch-clipboard.sh} "$drift/preview" >/dev/null 2>&1; then
+                  echo "FAIL: patcher accepted a rewritten preview anchor (drift guard broken?)"
+                  exit 1
+                fi
+
+                # Missing-file leg: an empty directory is not a patch target.
+                mkdir -p "$drift/empty"
+                if sh ${./patch-clipboard.sh} "$drift/empty" >/dev/null 2>&1; then
+                  echo "FAIL: patcher accepted a directory without ClipboardEntry.qml"
+                  exit 1
+                fi
+                touch "$out"
+              '';
 
           # dprint check over the repo (see dprintCheck above).
           dprint = dprintCheck pkgs;
@@ -242,11 +328,25 @@
           # qmllint parse gate over every plugin .qml (syntax errors fail
           # the build; type resolution is disabled — see the script header).
           qml-preflight =
-            pkgs.runCommand "dms-paste-qml-preflight" { nativeBuildInputs = [ pkgs.qt6.qtdeclarative ]; }
+            pkgs.runCommand "dms-paste-qml-preflight"
+              {
+                nativeBuildInputs = [
+                  pkgs.qt6.qtdeclarative
+                  pkgs.perl
+                  pkgs.gnused
+                  pkgs.gnugrep
+                ];
+              }
               ''
                 bash ${./tests/qml-preflight.sh} ${./plugins/snippets}
                 # Upstream-shaped fixtures parse-check under the same gate.
                 bash ${./tests/qml-preflight.sh} ${./tests/fixtures}
+                # The patched fixture must still parse: the patch legs edit
+                # QML bindings, so a malformed insertion fails here.
+                patched="$(mktemp -d)"
+                cp ${./tests/fixtures/ClipboardEntry.qml} "$patched/ClipboardEntry.qml"
+                sh ${./patch-clipboard.sh} "$patched"
+                bash ${./tests/qml-preflight.sh} "$patched"
                 # Self-test: a parse-broken file must fail the same script.
                 broken="$(mktemp -d)"
                 printf 'Item {\n  broken here\n' > "$broken/Broken.qml"

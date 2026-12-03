@@ -14,10 +14,11 @@ const source = readFileSync(path, "utf8").replace(/^\s*\.pragma\s+library\s*$/m,
 const context = vm.createContext({});
 vm.runInContext(
   source +
-    "\n;globalThis.__exports = { slugify, score, parseScanRecords, recencyCompare, updatedRecents };",
+    "\n;globalThis.__exports = { slugify, score, parseScanRecords, recencyCompare, updatedRecents, sanitizeRecents, sortByRecency };",
   context,
 );
-const { slugify, score, parseScanRecords, recencyCompare, updatedRecents } = context.__exports;
+const { slugify, score, parseScanRecords, recencyCompare, updatedRecents, sanitizeRecents, sortByRecency } =
+  context.__exports;
 
 let failures = 0;
 function check(label, cond, detail) {
@@ -137,6 +138,56 @@ eq("recents: oldest dropped", capped[9], "9");
 const input = ["a"];
 updatedRecents(input, "x");
 eq("recents: input not mutated", input, ["a"]);
+
+// --- sanitizeRecents: persisted state round-trip and hostile input ---------
+eq("recents state: keeps persisted order", sanitizeRecents(["b.txt", "a.txt"]), [
+  "b.txt",
+  "a.txt",
+]);
+eq(
+  "recents state: round-trips what trackRecent saves",
+  sanitizeRecents(updatedRecents(["a.txt", "b.txt"], "c.txt")),
+  ["c.txt", "a.txt", "b.txt"],
+);
+eq("recents state: non-array (corrupt file) becomes empty", sanitizeRecents("a.txt"), []);
+eq("recents state: null becomes empty", sanitizeRecents(null), []);
+eq("recents state: undefined becomes empty", sanitizeRecents(undefined), []);
+eq("recents state: drops non-strings and blank names", sanitizeRecents([1, "", null, "a.txt", {}, "  "]), [
+  "a.txt",
+]);
+eq("recents state: dedupes keeping first occurrence", sanitizeRecents(["a", "b", "a", "c"]), [
+  "a",
+  "b",
+  "c",
+]);
+eq(
+  "recents state: caps at 10",
+  sanitizeRecents(Array.from({ length: 14 }, (_, i) => "f" + i)).length,
+  10,
+);
+
+// --- sortByRecency -------------------------------------------------------
+const scanOrder = [
+  { fileName: "z.txt", name: "z" },
+  { fileName: "b.txt", name: "b" },
+  { fileName: "a.txt", name: "a" },
+];
+eq(
+  "sort: recents first, remainder alphabetical",
+  sortByRecency(scanOrder, ["b.txt"]).map((r) => r.fileName),
+  ["b.txt", "a.txt", "z.txt"],
+);
+eq(
+  "sort: no recents is alphabetical",
+  sortByRecency(scanOrder, []).map((r) => r.fileName),
+  ["a.txt", "b.txt", "z.txt"],
+);
+check(
+  "sort: does not mutate its input",
+  scanOrder.map((r) => r.fileName).join(",") === "z.txt,b.txt,a.txt" &&
+    sortByRecency(scanOrder, []).map((r) => r.fileName).join(",") === "a.txt,b.txt,z.txt",
+  scanOrder,
+);
 
 // --- fuzz: parseScanRecords under deterministic randomness ----------------
 // Mulberry-style LCG with a fixed seed: every CI run explores the exact

@@ -6,8 +6,10 @@ import "SnippetsLogic.js" as Logic
 
 // Snippets launcher plugin (PasteBot-style ⌘⇧C replacement).
 //
-// Contract (DMS 1.6.x launcher plugin API, same shape as dms-emoji-launcher):
+// Contract (Dux Shell v2.x launcher plugin API, formerly
+// DankMaterialShell — same shape as the bundled LauncherExample):
 //   - property var pluginService   (injected by PluginService.ensureLauncherInstance)
+//   - signal itemsChanged()        (emit when async state makes results stale)
 //   - getItems(query)  -> [{ name, comment, action, icon, categories, ... }]
 //   - executeItem(item)             Enter/click action
 //   - getPasteArgs(item)            Shift+Enter action (launcher sends the
@@ -18,22 +20,23 @@ import "SnippetsLogic.js" as Logic
 // A snippet can also be captured from the live clipboard with the query
 // ":s > name" (see getItems). Editing files on disk is picked up on the
 // next refresh; refresh runs when the picker opens and after each save.
-QtObject {
+Item {
     id: root
 
     property var pluginService: null
     property string trigger: ":s"
 
+    signal itemsChanged()
+
     // Populated from plugin settings (nix-managed via plugin_settings.json).
     property string snippetsDir: "~/.local/share/snippets"
 
     property var snippets: []           // [{ fileName, name, content, preview }]
-    // Session-scoped (in-memory only): DMS 1.6.3's PluginService state
-    // writer is broken ("_flushStateToDisk" createObject returns false →
-    // "Property 'connect' of object false is not a function" — every
-    // savePluginState call WARNs and persists nothing). Recency ordering
-    // survives within a session; re-add persistence when upstream fixes the
-    // state writer.
+    // Persisted through PluginService state (paste-snippets_state.json under
+    // ~/.local/state/dms/plugins) on Dux Shell v2.x. The 1.6.x state writer
+    // was broken upstream (issue #3611, fixed by PR #3733, released in
+    // v2.0.0); the typeof guards below keep this plugin loading on an older
+    // host, where recency simply stays session-scoped.
     property var recentFiles: []        // fileNames, most recent first
     property bool refreshInFlight: false
     property real lastRefreshAt: 0
@@ -44,6 +47,8 @@ QtObject {
         const dir = pluginService.loadPluginData("paste-snippets", "snippetsDir", snippetsDir);
         if (dir && dir.trim().length > 0)
             snippetsDir = dir.trim();
+        if (typeof pluginService.loadPluginState === "function")
+            recentFiles = Logic.sanitizeRecents(pluginService.loadPluginState("paste-snippets", "recentFiles", []));
         refresh();
     }
 
@@ -84,11 +89,10 @@ QtObject {
             onStreamFinished: {
                 root.lastRefreshAt = Date.now();
                 root.refreshInFlight = false;
-                const parsed = Logic.parseScanRecords(this.text);
-                parsed.sort(function (a, b) { return Logic.recencyCompare(a, b, root.recentFiles); });
-                root.snippets = parsed;
-                // Deliberately NO savePluginState here — see recentFiles note
-                // above (upstream state writer is broken in DMS 1.6.3).
+                root.snippets = Logic.sortByRecency(Logic.parseScanRecords(this.text), root.recentFiles);
+                // The scan is async: the launcher's first getItems() ran
+                // against the previous list, so tell it the results changed.
+                root.itemsChanged();
             }
         }
     }
@@ -215,6 +219,11 @@ QtObject {
 
     function trackRecent(fileName) {
         recentFiles = Logic.updatedRecents(recentFiles, fileName);
+        // Re-sort eagerly: the launcher renders `snippets` between scans.
+        snippets = Logic.sortByRecency(snippets, recentFiles);
+        if (pluginService && typeof pluginService.savePluginState === "function")
+            pluginService.savePluginState("paste-snippets", "recentFiles", recentFiles);
+        itemsChanged();
     }
 
     // PasteBot-style Enter: copy into the DMS clipboard (which also records

@@ -6,6 +6,7 @@
   "author": "LarsArtmann",
   "icon": "content_paste",
   "type": "launcher",
+  "capabilities": ["launcher", "clipboard", "command-execution"],
   "component": "./SnippetsLauncher.qml",
   "settings": "./SnippetsSettings.qml",
   "trigger": ":s",
