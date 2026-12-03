@@ -15,6 +15,11 @@ import "SnippetsLogic.js" as Logic
 //   - getPasteArgs(item)            Shift+Enter action (launcher sends the
 //                                   paste keystroke itself after the copy exits)
 //
+// Item icons carry their scheme ("material:name"): the launcher renders
+// item.icon verbatim for the default icon type, so a bare icon name draws
+// nothing. plugin.json's own "icon" stays a bare Material name — that field
+// is the plugin's catalog icon, not an item icon.
+//
 // Storage: one file per snippet in snippetsDir (default ~/.local/share/snippets).
 // Filename (minus .txt) is the snippet name; file content is the payload.
 // A snippet can also be captured from the live clipboard with the query
@@ -122,7 +127,7 @@ Item {
                     name: "Type a name after > to save the clipboard",
                     comment: "Example: " + trigger + " > standup update",
                     action: "hint",
-                    icon: "info",
+                    icon: "material:info",
                     categories: ["Snippets"]
                 }];
             }
@@ -130,7 +135,7 @@ Item {
                 name: "Save clipboard as \u201C" + name + "\u201D",
                 comment: "Writes " + expandedDir() + "/" + Logic.slugify(name) + ".txt",
                 action: "save",
-                icon: "save",
+                icon: "material:save",
                 categories: ["Snippets"],
                 _saveName: name,
                 _saveSlug: Logic.slugify(name)
@@ -154,7 +159,7 @@ Item {
                     name: snippet.name,
                     comment: "Move " + snippet.fileName + " to trash",
                     action: "delete",
-                    icon: "delete",
+                    icon: "material:delete",
                     categories: ["Snippets"],
                     _fileName: snippet.fileName
                 });
@@ -164,7 +169,7 @@ Item {
                     name: "No matching snippets",
                     comment: "Type part of a name after - to trash it",
                     action: "hint",
-                    icon: "info",
+                    icon: "material:info",
                     categories: ["Snippets"]
                 });
             return dItems.slice(0, 50);
@@ -181,7 +186,7 @@ Item {
                     name: snippet.name,
                     comment: snippet.preview,
                     action: "hint",
-                    icon: "warning",
+                    icon: "material:warning",
                     categories: ["Snippets"]
                 });
                 continue;
@@ -193,7 +198,7 @@ Item {
                 name: snippet.name,
                 comment: snippet.preview,
                 action: "paste",
-                icon: "text_snippet",
+                icon: "material:text_snippet",
                 categories: ["Snippets"],
                 _content: snippet.content,
                 _fileName: snippet.fileName,
@@ -209,7 +214,7 @@ Item {
                 name: "No snippets yet",
                 comment: "Copy text anywhere, then type " + trigger + " > name — or add files to " + expandedDir(),
                 action: "hint",
-                icon: "info",
+                icon: "material:info",
                 categories: ["Snippets"]
             });
         }

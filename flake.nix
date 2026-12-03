@@ -349,6 +349,71 @@
             touch "$out"
           '';
 
+          # Manifest + launcher-API contract, the two surfaces qmllint cannot
+          # see: plugin.json against the vendored upstream schema, and the QML
+          # the shell actually calls (Item root, signal itemsChanged, the
+          # three functions, scheme-prefixed item icons, plus the house rules
+          # no-wtype / trash-not-rm / chmod 600). Doctored copies prove each
+          # leg bites.
+          plugin-contract =
+            pkgs.runCommand "dms-paste-plugin-contract"
+              {
+                nativeBuildInputs = [
+                  (pkgs.python3.withPackages (ps: [ ps.jsonschema ]))
+                  pkgs.nodejs
+                ];
+              }
+              ''
+                schema=${./tests/fixtures/plugin-schema-2.1.2.json}
+                # The one deliberate deviation: this plugin's published id is
+                # hyphenated while the schema asks for camelCase. Renaming it
+                # touches consumer config, the settings key and the state file
+                # name, so it is a migration decision (TODO_LIST), not a fix.
+                python3 ${./tests/plugin-manifest-check.py} "$schema" ${./plugins/snippets/plugin.json} \
+                  --id-pattern '^[a-z][a-z0-9-]*$'
+                node ${./tests/plugin-contract.mjs} ${./plugins/snippets}
+
+                doctored="$(mktemp -d)"
+                chmod -R u+w "$doctored"
+
+                # Leg 1: a manifest without the v2-required `capabilities`.
+                cp -r ${./plugins/snippets} "$doctored/leg1"
+                chmod -R u+w "$doctored/leg1"
+                python3 -c 'import json,sys; p=sys.argv[1]; d=json.load(open(p)); d.pop("capabilities", None); json.dump(d, open(p,"w"))' "$doctored/leg1/plugin.json"
+                if python3 ${./tests/plugin-manifest-check.py} "$schema" "$doctored/leg1/plugin.json" >/dev/null 2>&1; then
+                  echo "FAIL: schema gate accepted a manifest without capabilities"
+                  exit 1
+                fi
+
+                # Leg 2: QtObject root (the v1 shape that has no children).
+                cp -r ${./plugins/snippets} "$doctored/leg2"
+                chmod -R u+w "$doctored/leg2"
+                sed -i 's/^Item {$/QtObject {/' "$doctored/leg2/SnippetsLauncher.qml"
+                if node ${./tests/plugin-contract.mjs} "$doctored/leg2" >/dev/null 2>&1; then
+                  echo "FAIL: surface gate accepted a QtObject root"
+                  exit 1
+                fi
+
+                # Leg 3: a bare icon name (draws nothing in v2).
+                cp -r ${./plugins/snippets} "$doctored/leg3"
+                chmod -R u+w "$doctored/leg3"
+                sed -i 's/icon: "material:save"/icon: "save"/' "$doctored/leg3/SnippetsLauncher.qml"
+                if node ${./tests/plugin-contract.mjs} "$doctored/leg3" >/dev/null 2>&1; then
+                  echo "FAIL: surface gate accepted a scheme-less item icon"
+                  exit 1
+                fi
+
+                # Leg 4: dropped itemsChanged signal (stale results forever).
+                cp -r ${./plugins/snippets} "$doctored/leg4"
+                chmod -R u+w "$doctored/leg4"
+                sed -i '/^    signal itemsChanged()$/d' "$doctored/leg4/SnippetsLauncher.qml"
+                if node ${./tests/plugin-contract.mjs} "$doctored/leg4" >/dev/null 2>&1; then
+                  echo "FAIL: surface gate accepted a component without itemsChanged"
+                  exit 1
+                fi
+                touch "$out"
+              '';
+
           # qmllint parse gate over every plugin .qml (syntax errors fail
           # the build; type resolution is disabled — see the script header).
           qml-preflight =
