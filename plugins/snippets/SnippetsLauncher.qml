@@ -226,7 +226,7 @@ Item {
         itemsChanged();
     }
 
-    // PasteBot-style Enter: copy into the DMS clipboard (which also records
+    // PasteBot-style Enter: copy into the shell clipboard (which also records
     // it in history), give the launcher time to close and return focus, then
     // synthesize Ctrl+V via the compositor's virtual-keyboard protocol
     // (dms cl send-paste — no wtype, no uinput permissions needed).
@@ -294,7 +294,7 @@ Item {
     }
 
     // "dms cl paste" streams the live clipboard to stdout; we write it into
-    // the snippets directory. Runs in the DMS session env (WAYLAND_DISPLAY).
+    // the snippets directory. Runs in the shell's session env (WAYLAND_DISPLAY).
     // chmod 600: saved clipboard content can carry secrets; snippets live
     // inside the snapshotted @ home subvol — keep files owner-only.
     property Process saveProcess: Process {

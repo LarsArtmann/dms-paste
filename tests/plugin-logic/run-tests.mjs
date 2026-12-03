@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Runs the plugin's pure logic (SnippetsLogic.js, the exact file DMS
+// Runs the plugin's pure logic (SnippetsLogic.js, the exact file the shell
 // loads) under node by stripping the QML-only ".pragma library"
 // directive. Usage: run-tests.mjs <path-to-SnippetsLogic.js>
 import { readFileSync } from "node:fs";
@@ -17,8 +17,15 @@ vm.runInContext(
     "\n;globalThis.__exports = { slugify, score, parseScanRecords, recencyCompare, updatedRecents, sanitizeRecents, sortByRecency };",
   context,
 );
-const { slugify, score, parseScanRecords, recencyCompare, updatedRecents, sanitizeRecents, sortByRecency } =
-  context.__exports;
+const {
+  slugify,
+  score,
+  parseScanRecords,
+  recencyCompare,
+  updatedRecents,
+  sanitizeRecents,
+  sortByRecency,
+} = context.__exports;
 
 let failures = 0;
 function check(label, cond, detail) {
@@ -140,10 +147,7 @@ updatedRecents(input, "x");
 eq("recents: input not mutated", input, ["a"]);
 
 // --- sanitizeRecents: persisted state round-trip and hostile input ---------
-eq("recents state: keeps persisted order", sanitizeRecents(["b.txt", "a.txt"]), [
-  "b.txt",
-  "a.txt",
-]);
+eq("recents state: keeps persisted order", sanitizeRecents(["b.txt", "a.txt"]), ["b.txt", "a.txt"]);
 eq(
   "recents state: round-trips what trackRecent saves",
   sanitizeRecents(updatedRecents(["a.txt", "b.txt"], "c.txt")),
@@ -152,9 +156,11 @@ eq(
 eq("recents state: non-array (corrupt file) becomes empty", sanitizeRecents("a.txt"), []);
 eq("recents state: null becomes empty", sanitizeRecents(null), []);
 eq("recents state: undefined becomes empty", sanitizeRecents(undefined), []);
-eq("recents state: drops non-strings and blank names", sanitizeRecents([1, "", null, "a.txt", {}, "  "]), [
-  "a.txt",
-]);
+eq(
+  "recents state: drops non-strings and blank names",
+  sanitizeRecents([1, "", null, "a.txt", {}, "  "]),
+  ["a.txt"],
+);
 eq("recents state: dedupes keeping first occurrence", sanitizeRecents(["a", "b", "a", "c"]), [
   "a",
   "b",
@@ -185,7 +191,9 @@ eq(
 check(
   "sort: does not mutate its input",
   scanOrder.map((r) => r.fileName).join(",") === "z.txt,b.txt,a.txt" &&
-    sortByRecency(scanOrder, []).map((r) => r.fileName).join(",") === "a.txt,b.txt,z.txt",
+    sortByRecency(scanOrder, [])
+      .map((r) => r.fileName)
+      .join(",") === "a.txt,b.txt,z.txt",
   scanOrder,
 );
 

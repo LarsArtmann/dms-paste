@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # QML syntax preflight: parse-checks every plugin .qml with qmllint.
 # Type resolution is intentionally disabled (Quickshell/QtQuick types are
-# not resolvable outside a live DMS shell), so this gate catches syntax
+# not resolvable outside a live Dux Shell), so this gate catches syntax
 # errors only — a parse-broken plugin cannot ship, a semantic quirk still
 # needs the daily driver. Usage: qml-preflight.sh <plugin-dir>
 set -euo pipefail

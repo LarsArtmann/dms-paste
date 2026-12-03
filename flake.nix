@@ -1,5 +1,5 @@
 {
-  description = "dms-paste: PasteBot-style paste workflow for DankMaterialShell (Quickshell) — clipboard-history parity, modal-density patches, and the ':s' snippets launcher plugin";
+  description = "dms-paste: PasteBot-style paste workflow for Dux Shell (Quickshell; formerly DankMaterialShell) — clipboard-history parity, modal patches, and the ':s' snippets launcher plugin";
 
   inputs = {
     nixpkgs.url = "github:nixos/nixpkgs/nixpkgs-unstable";
@@ -32,10 +32,10 @@
 
       patchDms = import ./patch.nix;
 
-      # Eval the home-manager module in isolation. The DMS option tree is
+      # Eval the home-manager module in isolation. The shell's option tree is
       # stubbed as a freeform attrset: the module only ASSIGNS into
       # programs.dank-material-shell.* (the real options are declared by
-      # DMS's own HM module in the consumer), so the stub is exactly the
+      # shell's own HM module in the consumer), so the stub is exactly the
       # contract surface this repo owns.
       evalModule =
         extraModules:
@@ -147,7 +147,7 @@
     in
     {
       # Composable package patcher: paste-modal density/cleanliness changes
-      # for the DankMaterialShell package (see patch.nix). Chain your own
+      # for the Dux Shell package (see patch.nix). Chain your own
       # overrideAttrs on top of the result for unrelated patches.
       lib.patchDms = patchDms;
 
