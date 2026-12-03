@@ -13,7 +13,7 @@ PasteBot-style paste workflow for Dux Shell (Quickshell; the shell was renamed f
 
 ## Upstream facts (Dux Shell v2.1.2, verified 2026-12-03 from the source tree)
 
-- **Rename:** DankMaterialShell → Dux Shell, `AvengeMedia/*` → `duxlabs-dev/*`. The **home-manager option namespace is still `programs.dank-material-shell`** (their `distro/nix/home.nix`), and plugin settings still land in `~/.config/dms/plugin_settings.json`; nixpkgs also renamed the *NixOS* options (`programs.dms-shell` → `programs.dux-shell`), which this repo does not touch.
+- **Rename:** DankMaterialShell → Dux Shell, `AvengeMedia/*` → `duxlabs-dev/*`. The **home-manager option namespace is still `programs.dank-material-shell`** (their `distro/nix/home.nix`), and plugin settings still land in `~/.config/dms/plugin_settings.json`; nixpkgs also renamed the _NixOS_ options (`programs.dms-shell` → `programs.dux-shell`), which this repo does not touch.
 - **Packaging:** nixpkgs' `dux-shell` embeds the whole `quickshell/` tree via `make sync-shell` + `go:embed`; the shell's own flake package still installs it under `share/quickshell/dms`. `patch.nix` covers both.
 - **Plugin API (launcher):** plain `Item` root, `pluginService`, `trigger`, `signal itemsChanged()`, `getItems(query)` (query arrives with the trigger stripped), `executeItem(item)`, `getPasteArgs(item)`; `plugin.json` requires a `capabilities` array (schema: `.agents/skills/dms-plugin-dev/assets/plugin-schema.json` in the shell repo).
 - **Plugin state:** `savePluginState`/`loadPluginState` work again (the 1.6.x writer bug #3611 was fixed by PR #3733 and released in v2.0.0); state file is `~/.local/state/dms/plugins/<id>_state.json`.
@@ -35,7 +35,18 @@ CI runs `nix flake check` on every push/PR (`.github/workflows/check.yml`, x86_6
 
 nixpkgs rides `nixpkgs-unstable` via flake.lock, and with it the qmllint (qt6.qtdeclarative) and nodejs the checks use: a qt major can change qmllint categories/exit codes (CI catches that) — bump flake.lock deliberately, never in passing. The same lock decides which `dux-shell` a consumer gets from nixpkgs: v2.1.2 is the version this repo's anchors were verified against (2026-12-03); re-verify `ClipboardEntry.qml` before bumping past a shell major.
 
-BuildFlow runs oxfmt over the JS; `.oxfmtrc.json` exists solely to keep it off `plugins/snippets/SnippetsLogic.js` (the QML `.pragma library` line is not parseable standard JS — the pragma is deliberate, see hard rules). Known BuildFlow gap (verified 2026-10-17, filed upstream as LarsArtmann/BuildFlow#68): the result cache does not key on `.oxfmtrc.json`, so after editing it run `BUILDFLOW_NO_RESULT_CACHE=1 buildflow -s oxfmt` once or a stale verdict replays.
+BuildFlow runs oxfmt over the JS; `.oxfmtrc.json` exists solely to keep it off `plugins/snippets/SnippetsLogic.js` (the QML `.pragma library` line is not parseable standard JS — the pragma is deliberate, see hard rules). The old stale-verdict caveat is gone: BuildFlow#68 (result cache not keyed on `.oxfmtrc.*`) was fixed 2026-11-06 and the fix is in the installed buildflow (verified by ancestry 2026-12-03), so no `BUILDFLOW_NO_RESULT_CACHE=1` workaround is needed.
+
+### Verifying the patcher against the real package
+
+The fixture builds cover the anchors; one impure build covers the real embedded layout (run it before a release that touches `patch-clipboard.sh`):
+
+```bash
+out=$(nix build --impure --no-link --print-out-paths --expr 'let f = builtins.getFlake "'"$PWD"'"; pkgs = import f.inputs.nixpkgs { system = "x86_64-linux"; }; in f.lib.patchDms pkgs pkgs.dux-shell')
+grep -ac 'visible: entryType !== "text"' "$out/bin/.dms-wrapped"   # expect 1
+```
+
+Verified green 2026-12-03 against nixpkgs `dux-shell` 2.1.2. The shell's own flake package (installed layout) is covered by `checks.patch-contract`'s installed fixture; a real build of it has not been run here.
 
 ## Release ritual
 

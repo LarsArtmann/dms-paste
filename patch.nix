@@ -38,7 +38,8 @@ dms.overrideAttrs (prev: {
       sh ${./patch-clipboard.sh} ../quickshell/Modals/Clipboard
       touch "$TMPDIR/dms-paste-clipboard-patched"
     fi
-  '' + (prev.preBuild or "");
+  ''
+  + (prev.preBuild or "");
 
   # Installed layout: QML is copied into $out by upstream's own postInstall.
   postInstall = (prev.postInstall or "") + ''

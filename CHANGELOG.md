@@ -7,6 +7,24 @@ This project adheres to [Keep a Changelog](https://keepachangelog.com/); version
 
 ### Added
 
+- Recents persistence: snippet recency order is now saved to and restored from Dux Shell plugin state (`~/.local/state/dms/plugins/paste-snippets_state.json`), which the shell fixed in v2.0.0 (upstream issue #3611 / PR #3733). `SnippetsLogic.js` gained `sanitizeRecents` (handles corrupt/older state files) and `sortByRecency`, both covered by the node harness; the launcher also re-sorts immediately after a paste instead of waiting for the next scan. Live-session confirmation is still open (TODO_LIST).
+- Launcher plugin migrated to the Dux Shell v2 plugin contract: `Item` root (documented shape), `signal itemsChanged()` emitted when the async scan lands or recents change, and a `capabilities` array in `plugin.json` (required by the v2 manifest schema).
+- `patch-clipboard.sh`: the modal patcher's anchors and guards extracted into one script shared by both upstream packaging layouts and by every check, with an idempotency guard so a second run cannot duplicate the injected `visible:` line.
+- `checks.patch-contract` now really builds both upstream layouts (installed QML tree in `postInstall`, embedded-shell source tree in `preBuild`) and adds three self-test legs: a renamed caption anchor, a rewritten preview anchor and a directory without `ClipboardEntry.qml` must each make the patcher fail, not silently no-op. `checks.qml-preflight` also parse-checks the patcher's output.
+- AGENTS documents how to verify the patcher against the real package (`nix build` of `lib.patchDms pkgs.dux-shell` plus a grep on the wrapped binary); verified green against nixpkgs `dux-shell` 2.1.2 on 2026-12-03.
+
+### Changed
+
+- Migrated to Dux Shell v2.1.2 (the shell renamed from DankMaterialShell; `AvengeMedia` → `duxlabs-dev`) after verifying its plugin API, settings keys and QML against the upstream source tree. nixpkgs' `dux-shell` now bakes `quickshell/` into the Go binary, so `patch.nix` patches the source tree in `preBuild` there and keeps the `postInstall` path for the shell's own flake package.
+- Retired the row-density and modal-size patch legs: upstream v2.0.0 grew the `density` setting (compact reproduces the old itemHeight 68) and the `clipboardSize` presets. The module now sets `settings.clipboardSize = lib.mkDefault "large"` instead of rewriting QML dimensions; only the per-row "Text" caption and the single preview line are still patched.
+- README, AGENTS, FEATURES, ROADMAP and DOMAIN_LANGUAGE refreshed for the rename and the v2 contract; the `BUILDFLOW_NO_RESULT_CACHE=1` caveat was dropped (BuildFlow#68 fixed upstream 2026-11-06, fix confirmed present in the installed buildflow).
+
+### Removed
+
+- `tests/fixtures/ClipboardConstants.qml`: no patch anchor targets `ClipboardConstants.qml` any more, so the fixture had nothing left to guard.
+
+### Added (earlier in this cycle)
+
 - `checks.anchors`: the FEATURES.md Evidence column is mechanically verified — every `path:line` citation (incl. `:line` continuations and `a`-`b` ranges) must resolve to an existing file and a non-blank line, backticked symbol claims must occur within ±5 lines of the cite, and every feature row must carry at least one line anchor (`tests/anchors.sh`). Two doctored-copy self-tests prove the line-bounds and symbol legs both bite; the first run caught rows 12/13/15 citing files without line anchors (now anchored). Doc-anchor rot can no longer ship silently.
 - `checks.features-counts` sentence leg: every "no STATUS" claim in the summary line is now asserted against the table (self-test doctors a row to BROKEN while keeping the numbers consistent, so only the stale sentence can fail the gate — and does).
 - `checks.qml-preflight` now also parse-checks `tests/fixtures/*.qml`; the `ClipboardEntry` fixture was reshaped to mirror upstream v1.6.3 literally (the switch lives inside the caption `text` binding — a bare switch is invalid QML — keeping the perl-leg 16-space brace anchor intact), so the fixture parses clean while still exercising every patch guard.
