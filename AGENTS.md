@@ -42,14 +42,19 @@ BuildFlow runs oxfmt over the JS; `.oxfmtrc.json` exists solely to keep it off `
 
 ### Verifying the patcher against the real package
 
-The fixture builds cover the anchors; one impure build covers the real embedded layout (run it before a release that touches `patch-clipboard.sh`):
+The fixture builds cover the anchors; two impure builds cover both real layouts (run them before a release that touches `patch-clipboard.sh`):
 
 ```bash
+# embedded layout: nixpkgs dux-shell bakes quickshell/ into the Go binary
 out=$(nix build --impure --no-link --print-out-paths --expr 'let f = builtins.getFlake "'"$PWD"'"; pkgs = import f.inputs.nixpkgs { system = "x86_64-linux"; }; in f.lib.patchDms pkgs pkgs.dux-shell')
 grep -ac 'visible: entryType !== "text"' "$out/bin/.dms-wrapped"   # expect 1
+
+# installed layout: the shell's own flake package, QML under share/quickshell/dms
+out=$(nix build --impure --no-link --print-out-paths --expr 'let f = builtins.getFlake "'"$PWD"'"; pkgs = import f.inputs.nixpkgs { system = "x86_64-linux"; }; shell = (builtins.getFlake "github:duxlabs-dev/dux-shell/v2.1.2").packages.x86_64-linux.default; in f.lib.patchDms pkgs shell')
+grep -n 'visible: entryType !== "text"\|maximumLineCount: 2' "$out/share/quickshell/dms/Modals/Clipboard/ClipboardEntry.qml"
 ```
 
-Verified green 2026-12-03 against nixpkgs `dux-shell` 2.1.2. The shell's own flake package (installed layout) is covered by `checks.patch-contract`'s installed fixture; a real build of it has not been run here.
+Both verified green 2026-12-03: the embedded leg against nixpkgs `dux-shell` 2.1.2, the installed leg against `duxlabs-dev/dux-shell/v2.1.2` (patched QML at lines 192/206 of the installed `ClipboardEntry.qml`). **The shell's master drifted past 2.1.2:** at `ae8b899` (2.2-beta) the preview expression became `maximumLineCount: entryType === "long_text" && Theme.densityLevel > -2 ? 2 : 1`, so the preview anchor no longer matches and the build fails loudly — by design, and the signal that the anchors must be ported before a 2.2-based nixpkgs lands (TODO_LIST). The caption leg still matched.
 
 ## Release ritual
 
