@@ -12,8 +12,8 @@
 # Anchors are the exact upstream text (Dux Shell v2.1.2 and 2.2-beta). Every
 # leg ends in a grep assertion plus a negative check for the pre-patch text,
 # so upstream drift FAILS the build instead of silently shipping an
-# unpatched shell. Fix the anchors and the fixtures (tests/fixtures/
-# ClipboardEntry*.qml) — never delete a guard.
+# unpatched shell. Fix the anchors and the fixtures
+# (tests/fixtures/ClipboardEntry*.qml) — never delete a guard.
 #
 # Usage: patch-clipboard.sh <Clipboard QML directory>
 set -eu
@@ -37,8 +37,12 @@ if ! grep -qF "$caption" "$entry"; then
 	perl -0pi -e 's/(switch \(entryType\) \{.*?\n                \}\n)/$1                visible: entryType !== "text"\n/s' "$entry"
 fi
 
+# One sed expression per known upstream shape (2.1.2, then 2.2-beta). An
+# unknown third expression matches neither and the guard below fails the
+# build. The result is two preview lines for every entry type.
 sed -i \
 	-e 's/maximumLineCount: entryType === "long_text" ? 3 + Math.min(0, Theme.densityLevel) : 1/maximumLineCount: 2/' \
+	-e 's/maximumLineCount: entryType === "long_text" && Theme.densityLevel > -2 ? 2 : 1/maximumLineCount: 2/' \
 	"$entry"
 
 grep -qF "$caption" "$entry" || {

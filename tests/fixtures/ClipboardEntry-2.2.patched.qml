@@ -35,7 +35,7 @@ Item {
                 color: root.contentColor
                 width: parent.width
                 wrapMode: Text.WordWrap
-                maximumLineCount: entryType === "long_text" && Theme.densityLevel > -2 ? 2 : 1
+                maximumLineCount: 2
                 elide: Text.ElideRight
                 textFormat: Text.PlainText
             }
