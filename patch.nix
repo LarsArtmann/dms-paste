@@ -6,7 +6,7 @@
 #   dms-paste.lib.patchDms pkgs dux-shell
 #
 # Upstream still ships a type caption above EVERY plain-text row and one
-# preview line. Changes, all verified by the grep guards inside
+# preview line (two for long text on 2.2-beta). Changes, all verified by the grep guards inside
 # ./patch-clipboard.sh (the build fails if upstream text drifts):
 #   1. No per-row type caption for plain "text" entries (Image/Long Text
 #      captions stay — they carry information).

@@ -316,18 +316,15 @@
                   exit 1
                 fi
 
-                # Mixed leg: the 2.1.2 caption shape with the 2.2 preview line
-                # (a partial upstream rollout) must still patch cleanly.
+                # Already-patched leg: a 2.2 tree patched once must be
+                # accepted (not rejected) and left unchanged on a second run.
                 mixed="$(mktemp -d)/Clipboard"
                 mkdir -p "$mixed"
                 cp ${./tests/fixtures/ClipboardEntry-2.2.patched.qml} "$mixed/ClipboardEntry.qml"
                 chmod u+w "$mixed/ClipboardEntry.qml"
-                if sh ${./patch-clipboard.sh} "$mixed" >/dev/null 2>&1; then
-                  echo "note: already-patched 2.2 tree accepted (idempotence)"
-                else
-                  echo "FAIL: patcher rejected an already-patched 2.2 tree"
-                  exit 1
-                fi
+                cp "$mixed/ClipboardEntry.qml" "$mixed.before"
+                sh ${./patch-clipboard.sh} "$mixed"
+                diff -u ${./tests/fixtures/ClipboardEntry-2.2.patched.qml} "$mixed/ClipboardEntry.qml"
 
                 # Missing-file leg: an empty directory is not a patch target.
                 mkdir -p "$drift/empty"
