@@ -1,29 +1,39 @@
 # dms-paste: Agent Guide
 
-PasteBot-style paste workflow for DankMaterialShell (Quickshell): snippets launcher plugin (`:s`), clipboard-parity settings, and the DMS clipboard-modal patcher. Extracted from SystemNix 2026-10-16 (provenance: `docs/status/2026-10-16_02-15_pastebot-parity-clipboard-snippets-status.html` there).
+PasteBot-style paste workflow for Dux Shell (Quickshell; the shell was renamed from DankMaterialShell to Dux Shell at v2.0.0, repo [duxlabs-dev/dux-shell](https://github.com/duxlabs-dev/dux-shell)): snippets launcher plugin (`:s`), clipboard-parity settings, and the clipboard-modal patcher. Extracted from SystemNix 2026-10-16 (provenance: `docs/status/2026-10-16_02-15_pastebot-parity-clipboard-snippets-status.html` there).
 
 ## Hard rules
 
-- **The plugin is QML running inside DMS** — never introduce wtype/ydotool/uinput; paste synthesis goes through `dms cl copy` + `dms cl send-paste` (the compositor's virtual-keyboard protocol).
+- **The plugin is QML running inside Dux Shell** — never introduce wtype/ydotool/uinput; paste synthesis goes through `dms cl copy` + `dms cl send-paste` (the compositor's virtual-keyboard protocol). The `dms` CLI name survived the rename.
 - **`trash`, never `rm`** — delete mode must stay recoverable; keep the empty-name guard.
-- **Every patch anchor is grep-guarded** — each `patch.nix` leg ends in a `grep -q` positive assertion (plus a negative guard where a match alone is weak evidence); if upstream DMS text drifts, the build FAILS by design. Fix the anchors, never delete a guard.
+- **Every patch anchor is guarded** — each leg of `patch-clipboard.sh` ends in a `grep -q` positive assertion plus a negative assertion that the pre-patch text is gone; if upstream QML drifts, the build FAILS by design (proven by the doctored-copy legs in `checks.patch-contract`). Fix the anchors and `tests/fixtures/ClipboardEntry.qml`, never delete a guard.
+- **The patcher must serve BOTH upstream packaging layouts** — Dux Shell's own flake package installs QML to `$out/share/quickshell/dms/Modals/Clipboard` (patched in `postInstall`), while nixpkgs' `dux-shell` runs `make sync-shell` and bakes `quickshell/` into the Go binary (patched in `preBuild`). `patch.nix` fails the build when neither layout is present rather than silently shipping an unpatched shell.
 - **Settings are `mkDefault`** — the module encodes a baseline, not a mandate. Consumers override.
 - **`snippet content may carry secrets`** — the save flow chmods 600; never relax that.
 
+## Upstream facts (Dux Shell v2.1.2, verified 2026-12-03 from the source tree)
+
+- **Rename:** DankMaterialShell → Dux Shell, `AvengeMedia/*` → `duxlabs-dev/*`. The **home-manager option namespace is still `programs.dank-material-shell`** (their `distro/nix/home.nix`), and plugin settings still land in `~/.config/dms/plugin_settings.json`; nixpkgs also renamed the *NixOS* options (`programs.dms-shell` → `programs.dux-shell`), which this repo does not touch.
+- **Packaging:** nixpkgs' `dux-shell` embeds the whole `quickshell/` tree via `make sync-shell` + `go:embed`; the shell's own flake package still installs it under `share/quickshell/dms`. `patch.nix` covers both.
+- **Plugin API (launcher):** plain `Item` root, `pluginService`, `trigger`, `signal itemsChanged()`, `getItems(query)` (query arrives with the trigger stripped), `executeItem(item)`, `getPasteArgs(item)`; `plugin.json` requires a `capabilities` array (schema: `.agents/skills/dms-plugin-dev/assets/plugin-schema.json` in the shell repo).
+- **Plugin state:** `savePluginState`/`loadPluginState` work again (the 1.6.x writer bug #3611 was fixed by PR #3733 and released in v2.0.0); state file is `~/.local/state/dms/plugins/<id>_state.json`.
+- **Clipboard knobs upstream now owns:** `settings.clipboardSize` (`micro`/`compact`/`medium`/`large`), `settings.density` (`spacious`/`comfortable`/`compact`/`dense`; compact = the old itemHeight 68), `clipboardVisibleEntryActions`, `clipboardEnterToPaste`, `clipboardClickToPaste`, `clipboardSettings.maxHistory`. Only the per-row "Text" caption and the single preview line still need patching.
+
 ## Layout
 
-- `plugins/snippets/` — the DMS launcher plugin (contract: `getItems` / `executeItem` / `getPasteArgs`; storage: one `.txt` per snippet; `\x1e`/`\x1f`-framed async scan via `Quickshell.Io`)
-- `plugins/snippets/SnippetsLogic.js` — the plugin's pure logic (scoring/slugify/framing/recency), imported by the QML and executed under node by `checks.plugin-logic`; keep it Qt-free and argument-pure
+- `plugins/snippets/` — the launcher plugin (contract: `getItems` / `executeItem` / `getPasteArgs` / `itemsChanged`; storage: one `.txt` per snippet; `\x1e`/`\x1f`-framed async scan via `Quickshell.Io`)
+- `plugins/snippets/SnippetsLogic.js` — the plugin's pure logic (scoring/slugify/framing/recency/state sanitizing), imported by the QML and executed under node by `checks.plugin-logic`; keep it Qt-free and argument-pure
 - `module.nix` — HM module, parameterized over `pluginSrc` (imported via `homeModules.dms-paste`)
-- `patch.nix` — `lib.patchDms pkgs dms` (composable `overrideAttrs`)
-- `tests/fixtures/` — upstream-shaped Clipboard QML the `patch-contract` check builds against
-- `tests/plugin-logic/`, `tests/features-counts.sh`, `tests/qml-preflight.sh` — the node harness, the FEATURES counts gate, and the QML parse preflight (all wired as flake checks)
+- `patch.nix` — `lib.patchDms pkgs dux-shell` (composable `overrideAttrs`, both layouts)
+- `patch-clipboard.sh` — the actual anchoring/editing script (shared by both layouts and by the checks)
+- `tests/fixtures/ClipboardEntry.qml` — upstream-shaped v2.1.2 QML the `patch-contract` and `qml-preflight` checks build/parse against
+- `tests/plugin-logic/`, `tests/features-counts.sh`, `tests/qml-preflight.sh`, `tests/anchors.sh` — the node harness and the doc/QML gates (all wired as flake checks)
 
 ## Verification
 
-CI runs `nix flake check` on every push/PR (`.github/workflows/check.yml`, x86_64-linux; actions pinned to commit SHAs, superseded runs cancelled, runner pinned to `ubuntu-24.04` ahead of the ubuntu-latest → Ubuntu 26.04 rollout). Dependabot opens weekly grouped PRs bumping those SHAs — verify a new SHA against the upstream tag object (`gh api /repos/<owner>/<repo>/git/ref/tags/<tag>`) before merging. Locally the same: `nix flake check` — `module-contract` (eval), `patch-contract` (real build exercising every drift guard), `formatting` (treefmt/nix), `dprint` (json/yaml/markdown/dockerfile, hermetic via store-path plugins), `features-counts` (numeric counts + "no STATUS" sentence claims), `plugin-logic` (node, incl. deterministic fuzz over the framing), `qml-preflight` (qmllint parse gate over plugin AND fixture QML), `anchors` (every FEATURES evidence citation resolves; backticked symbol claims verified near the cite — update `path:line` anchors in the same commit that moves code). Nix files: this repo's own treefmt (`nix fmt`), never ad-hoc nixfmt/statix/alejandra. JSON/YAML/Markdown/Dockerfile: `dprint` (pinned in the devShell — `nix develop` — and in the check; plugin hashes live in `flake.nix` `dprintCheck`, add one there when bumping a plugin in `dprint.json`). `dprint.json` is auto-generated config — don't hand-curate it.
+CI runs `nix flake check` on every push/PR (`.github/workflows/check.yml`, x86_64-linux; actions pinned to commit SHAs, superseded runs cancelled, runner pinned to `ubuntu-24.04` ahead of the ubuntu-latest → Ubuntu 26.04 rollout). Dependabot opens weekly grouped PRs bumping those SHAs — verify a new SHA against the upstream tag object (`gh api /repos/<owner>/<repo>/git/ref/tags/<tag>`) before merging. Locally the same: `nix flake check` — `module-contract` (eval), `patch-contract` (real builds of the patcher over both packaging-layout fixtures, plus drift/idempotency/missing-file self-tests), `formatting` (treefmt/nix), `dprint` (json/yaml/markdown/dockerfile, hermetic via store-path plugins), `features-counts` (numeric counts + "no STATUS" sentence claims), `plugin-logic` (node, incl. deterministic fuzz over the framing and recents sanitizing), `qml-preflight` (qmllint parse gate over plugin QML, fixtures AND the patcher's output), `anchors` (every FEATURES evidence citation resolves; backticked symbol claims verified near the cite — update `path:line` anchors in the same commit that moves code). Nix files: this repo's own treefmt (`nix fmt`), never ad-hoc nixfmt/statix/alejandra. JSON/YAML/Markdown/Dockerfile: `dprint` (pinned in the devShell — `nix develop` — and in the check; plugin hashes live in `flake.nix` `dprintCheck`, add one there when bumping a plugin in `dprint.json`). `dprint.json` is auto-generated config — don't hand-curate it.
 
-nixpkgs rides `nixpkgs-unstable` via flake.lock, and with it the qmllint (qt6.qtdeclarative) and nodejs the checks use: a qt major can change qmllint categories/exit codes (CI catches that) — bump flake.lock deliberately, never in passing.
+nixpkgs rides `nixpkgs-unstable` via flake.lock, and with it the qmllint (qt6.qtdeclarative) and nodejs the checks use: a qt major can change qmllint categories/exit codes (CI catches that) — bump flake.lock deliberately, never in passing. The same lock decides which `dux-shell` a consumer gets from nixpkgs: v2.1.2 is the version this repo's anchors were verified against (2026-12-03); re-verify `ClipboardEntry.qml` before bumping past a shell major.
 
 BuildFlow runs oxfmt over the JS; `.oxfmtrc.json` exists solely to keep it off `plugins/snippets/SnippetsLogic.js` (the QML `.pragma library` line is not parseable standard JS — the pragma is deliberate, see hard rules). Known BuildFlow gap (verified 2026-10-17, filed upstream as LarsArtmann/BuildFlow#68): the result cache does not key on `.oxfmtrc.json`, so after editing it run `BUILDFLOW_NO_RESULT_CACHE=1 buildflow -s oxfmt` once or a stale verdict replays.
 

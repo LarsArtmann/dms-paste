@@ -25,7 +25,7 @@ entry="$dir/ClipboardEntry.qml"
 	echo "patch-clipboard: no ClipboardEntry.qml under $dir" >&2
 	exit 1
 }
-chmod u+w "$entry"
+chmod u+w "$dir" "$entry"
 
 caption='visible: entryType !== "text"'
 
