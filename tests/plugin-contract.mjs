@@ -38,15 +38,15 @@ function check(name, ok, detail) {
 
 const manifest = JSON.parse(read("plugin.json"));
 const componentName = (manifest.component || "").replace(/^\.\//, "");
-const qml = read(componentName);
+const source = read(componentName);
 // Comments describe the rules ("no wtype", "trash not rm"); only real code
 // may be judged by the safety checks below.
-const code = qml
+const code = source
   .replace(/\/\*[\s\S]*?\*\//g, "")
   .split("\n")
   .map((line) => line.replace(/(^|[^:"'\\])\/\/.*$/, "$1"))
   .join("\n");
-const logicName = (qml.match(/import\s+"([^"]+\.js)"\s+as\s+Logic/) || [])[1];
+const logicName = (source.match(/import\s+"([^"]+\.js)"\s+as\s+Logic/) || [])[1];
 const logic = logicName ? read(logicName) : "";
 
 check("manifest declares type launcher", manifest.type === "launcher", manifest.type);
@@ -71,24 +71,24 @@ check(
   JSON.stringify(manifest.capabilities),
 );
 
-const rootType = (qml.match(/^([A-Z][A-Za-z0-9_]*)\s*\{/m) || [])[1];
+const rootType = (code.match(/^([A-Z][A-Za-z0-9_]*)\s*\{/m) || [])[1];
 check(
   "component root is Item (QtObject has no children, so Processes and toasts break)",
   rootType === "Item",
   rootType,
 );
-check("component takes an injected pluginService", /property\s+var\s+pluginService\b/.test(qml));
-check("component declares property string trigger", /property\s+string\s+trigger\b/.test(qml));
+check("component takes an injected pluginService", /property\s+var\s+pluginService\b/.test(code));
+check("component declares property string trigger", /property\s+string\s+trigger\b/.test(code));
 
-const declaredTrigger = (qml.match(/property\s+string\s+trigger:\s*"([^"]*)"/) || [])[1];
+const declaredTrigger = (code.match(/property\s+string\s+trigger:\s*"([^"]*)"/) || [])[1];
 check(
   "manifest trigger matches the component default",
   declaredTrigger === manifest.trigger,
   `manifest ${JSON.stringify(manifest.trigger)} vs component ${JSON.stringify(declaredTrigger)}`,
 );
 
-check("component declares signal itemsChanged()", /signal\s+itemsChanged\s*\(\s*\)/.test(qml));
-const emitSites = (qml.match(/(?<!signal\s)itemsChanged\(\)/g) || []).length;
+check("component declares signal itemsChanged()", /signal\s+itemsChanged\s*\(\s*\)/.test(code));
+const emitSites = (code.match(/(?<!signal\s)itemsChanged\(\)/g) || []).length;
 check(
   "component emits itemsChanged() at least twice (async scan + recency change)",
   emitSites >= 2,
@@ -96,19 +96,19 @@ check(
 );
 
 for (const fn of ["getItems", "executeItem", "getPasteArgs"]) {
-  check(`component implements ${fn}(item)`, new RegExp(`function\\s+${fn}\\s*\\(`).test(qml));
+  check(`component implements ${fn}(item)`, new RegExp(`function\\s+${fn}\\s*\\(`).test(code));
 }
 
-const scanBody = qml.slice(
-  qml.indexOf("property Process scanProcess"),
-  qml.indexOf("function refresh("),
+const scanBody = code.slice(
+  code.indexOf("property Process scanProcess"),
+  code.indexOf("function refresh("),
 );
 check(
   "the async scan emits itemsChanged() when it lands",
   scanBody.includes("itemsChanged()"),
 );
 
-const iconLiterals = [...qml.matchAll(/\bicon:\s*"([^"]*)"/g)].map((match) => match[1]);
+const iconLiterals = [...code.matchAll(/\bicon:\s*"([^"]*)"/g)].map((match) => match[1]);
 check("component has at least one item icon", iconLiterals.length > 0);
 const schemeLess = iconLiterals.filter((value) => !/^(material|unicode):/.test(value));
 check(
@@ -135,7 +135,7 @@ if (logicName) {
     [...logic.matchAll(/^function\s+([A-Za-z_$][\w$]*)\s*\(/gm)].map((match) => match[1]),
   );
   const used = new Set(
-    [...qml.matchAll(/\bLogic\.([A-Za-z_$][\w$]*)/g)].map((match) => match[1]),
+    [...code.matchAll(/\bLogic\.([A-Za-z_$][\w$]*)/g)].map((match) => match[1]),
   );
   const missing = [...used].filter((name) => !declared.has(name));
   check("every Logic.<name> call is declared in the logic file", missing.length === 0, missing.join(", "));
