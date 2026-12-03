@@ -129,9 +129,16 @@
             "type": "object",
             "required": ["key", "type"],
             "properties": {
-              "key": { "type": "string", "not": { "const": "widgets" }, "description": "Option key, read as options.<key>. 'widgets' is reserved for DashWidgetGrid layouts" },
+              "key": {
+                "type": "string",
+                "not": { "const": "widgets" },
+                "description": "Option key, read as options.<key>. 'widgets' is reserved for DashWidgetGrid layouts"
+              },
               "text": { "type": "string", "description": "Row label, translated through the plugin catalog" },
-              "description": { "type": "string", "description": "Secondary text under a toggle row, translated through the plugin catalog" },
+              "description": {
+                "type": "string",
+                "description": "Secondary text under a toggle row, translated through the plugin catalog"
+              },
               "type": { "type": "string", "enum": ["toggle", "choice", "number"] },
               "def": { "description": "Default value: boolean for toggle, choice value for choice, number for number" },
               "choices": {
@@ -150,7 +157,10 @@
               "max": { "type": "number" },
               "step": { "type": "number", "exclusiveMinimum": 0 },
               "unit": { "type": "string" },
-              "cardOnly": { "type": "boolean", "description": "Leave the option out of the tab's options sheet, for options that only the overview card reads" }
+              "cardOnly": {
+                "type": "boolean",
+                "description": "Leave the option out of the tab's options sheet, for options that only the overview card reads"
+              }
             },
             "additionalProperties": false
           }

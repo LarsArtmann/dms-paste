@@ -103,10 +103,7 @@ const scanBody = code.slice(
   code.indexOf("property Process scanProcess"),
   code.indexOf("function refresh("),
 );
-check(
-  "the async scan emits itemsChanged() when it lands",
-  scanBody.includes("itemsChanged()"),
-);
+check("the async scan emits itemsChanged() when it lands", scanBody.includes("itemsChanged()"));
 
 const iconLiterals = [...code.matchAll(/\bicon:\s*"([^"]*)"/g)].map((match) => match[1]);
 check("component has at least one item icon", iconLiterals.length > 0);
@@ -125,7 +122,7 @@ check("delete goes through trash", /trash\s+\\?"\$DIR\/\$NAME\\?"/.test(code));
 check("delete refuses an empty name", /\[\s*-n\s+\\?"\$NAME\\?"\s*\]/.test(code));
 check("saved snippets are chmod 600", /chmod\s+600/.test(code));
 
-check("logic import is aliased Logic", logicName !== undefined, "import \"...js\" as Logic");
+check("logic import is aliased Logic", logicName !== undefined, 'import "...js" as Logic');
 if (logicName) {
   check(
     "logic file is a QML library (.pragma library)",
@@ -134,11 +131,13 @@ if (logicName) {
   const declared = new Set(
     [...logic.matchAll(/^function\s+([A-Za-z_$][\w$]*)\s*\(/gm)].map((match) => match[1]),
   );
-  const used = new Set(
-    [...code.matchAll(/\bLogic\.([A-Za-z_$][\w$]*)/g)].map((match) => match[1]),
-  );
+  const used = new Set([...code.matchAll(/\bLogic\.([A-Za-z_$][\w$]*)/g)].map((match) => match[1]));
   const missing = [...used].filter((name) => !declared.has(name));
-  check("every Logic.<name> call is declared in the logic file", missing.length === 0, missing.join(", "));
+  check(
+    "every Logic.<name> call is declared in the logic file",
+    missing.length === 0,
+    missing.join(", "),
+  );
 }
 
 if (failures) {
