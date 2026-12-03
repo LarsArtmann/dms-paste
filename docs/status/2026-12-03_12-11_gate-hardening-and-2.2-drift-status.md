@@ -162,6 +162,6 @@ Three gates got stronger, one real product defect was found and fixed, and one u
 
 ## Session diff
 
-Working tree versus `d66f069` at report time — see `git diff --stat` for the exact numbers; the substance is: 4 new files (`tests/plugin-contract.mjs`, `tests/plugin-manifest-check.py`, two fixtures), `flake.nix` (+1 check, +golden legs), `SnippetsLauncher.qml` (icon scheme), and six docs.
+`git diff --stat d66f069` (session start, clean) → **14 files, +846/−61**: 4 new files (`tests/plugin-contract.mjs`, `tests/plugin-manifest-check.py`, `tests/fixtures/ClipboardEntry.patched.qml`, `tests/fixtures/plugin-schema-2.1.2.json`), `flake.nix` (+1 check, +golden/self-test legs), `SnippetsLauncher.qml` (icon scheme + contract comment), and seven docs (AGENTS, README, FEATURES, CHANGELOG, TODO_LIST, DOMAIN_LANGUAGE, this report + index).
 
 Mechanical state at hand-over: `nix flake check` green (9 checks), `buildflow -s oxfmt` green, `node tests/plugin-contract.mjs` 24/24, golden diff exact.

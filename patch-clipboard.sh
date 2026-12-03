@@ -9,11 +9,11 @@
 # against the quickshell/ source tree before the embedded-shell build bakes
 # QML into the binary.
 #
-# Anchors are the exact upstream text (Dux Shell v2.1.2). Every leg ends in
-# a grep assertion plus a negative check for the pre-patch text, so upstream
-# drift FAILS the build instead of silently shipping an unpatched shell.
-# Fix the anchors (and tests/fixtures/ClipboardEntry.qml) — never delete a
-# guard.
+# Anchors are the exact upstream text (Dux Shell v2.1.2 and 2.2-beta). Every
+# leg ends in a grep assertion plus a negative check for the pre-patch text,
+# so upstream drift FAILS the build instead of silently shipping an
+# unpatched shell. Fix the anchors and the fixtures (tests/fixtures/
+# ClipboardEntry*.qml) — never delete a guard.
 #
 # Usage: patch-clipboard.sh <Clipboard QML directory>
 set -eu
