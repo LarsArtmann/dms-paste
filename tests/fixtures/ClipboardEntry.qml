@@ -1,14 +1,14 @@
 Item {
-    // Fixture mirroring the upstream ClipboardEntry.qml (v1.6.3) shapes the
-    // patcher targets: the caption `text: { switch (entryType) { ... } }`
+    // Fixture mirroring upstream ClipboardEntry.qml (Dux Shell v2.1.2) shapes
+    // the patcher targets: the caption `text: { switch (entryType) { ... } }`
     // binding whose closing brace sits at the upstream 16-space indent, and
-    // the long-text-conditional maximumLineCount expression. The literal
-    // indentation matters — the perl leg anchors on the 16-space closing
-    // brace — so preserve it when editing. The qml-preflight check
-    // parse-lints this fixture, so it must stay valid QML (a bare switch
-    // statement in object scope is not).
+    // the density-aware maximumLineCount expression. The indentation is
+    // load-bearing — patch-clipboard.sh anchors on the 16-space brace — so
+    // preserve it when editing. The qml-preflight check parse-lints this
+    // fixture twice (raw and patched), so it must stay valid QML (a bare
+    // switch statement in object scope is not).
     Column {
-        Row {
+        Column {
             StyledText {
                 text: {
                     switch (entryType) {
@@ -20,7 +20,12 @@ Item {
                         return "Text";
                     }
                 }
-                maximumLineCount: entryType === "long_text" ? 3 : 1
+                font.pixelSize: Theme.fontSizeSmall
+            }
+
+            StyledText {
+                text: entryPreview
+                maximumLineCount: entryType === "long_text" ? 3 + Math.min(0, Theme.densityLevel) : 1
             }
         }
     }
