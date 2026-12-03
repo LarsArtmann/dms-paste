@@ -6,7 +6,7 @@ PasteBot-style paste workflow for Dux Shell (Quickshell; the shell was renamed f
 
 - **The plugin is QML running inside Dux Shell** — never introduce wtype/ydotool/uinput; paste synthesis goes through `dms cl copy` + `dms cl send-paste` (the compositor's virtual-keyboard protocol). The `dms` CLI name survived the rename.
 - **`trash`, never `rm`** — delete mode must stay recoverable; keep the empty-name guard.
-- **Every patch anchor is guarded** — each leg of `patch-clipboard.sh` ends in a `grep -q` positive assertion plus a negative assertion that the pre-patch text is gone; if upstream QML drifts, the build FAILS by design (proven by the doctored-copy legs in `checks.patch-contract`). Fix the anchors and `tests/fixtures/ClipboardEntry.qml`, never delete a guard.
+- **Every patch anchor is guarded** — each leg of `patch-clipboard.sh` ends in a `grep -q` positive assertion plus a negative assertion that the pre-patch text is gone; if upstream QML drifts, the build FAILS by design (proven by the doctored-copy legs in `checks.patch-contract`). Fix the anchors and the `tests/fixtures/ClipboardEntry*.qml` fixtures (one per known upstream shape, each with a `.patched.qml` golden), never delete a guard.
 - **The patcher must serve BOTH upstream packaging layouts** — Dux Shell's own flake package installs QML to `$out/share/quickshell/dms/Modals/Clipboard` (patched in `postInstall`), while nixpkgs' `dux-shell` runs `make sync-shell` and bakes `quickshell/` into the Go binary (patched in `preBuild`). `patch.nix` fails the build when neither layout is present rather than silently shipping an unpatched shell.
 - **Settings are `mkDefault`** — the module encodes a baseline, not a mandate. Consumers override.
 - **Manifest and launcher API are gated** — `checks.plugin-contract` validates `plugin.json` against the vendored upstream schema (`tests/fixtures/plugin-schema-<version>.json`, a copy of the shell's `quickshell/PLUGINS/plugin-schema.json`, whitespace-normalised by the repo's dprint) and asserts the QML surface the shell actually calls: `Item` root, `signal itemsChanged()` emitted when the async scan lands, the three functions, scheme-prefixed item icons, and the house rules (no wtype, trash-not-rm, chmod 600). Doctored copies prove each leg bites. Re-copy the schema under a new versioned filename when upstream changes it; the one accepted deviation is `id` (hyphenated here, camelCase in the schema — a consumer-visible rename, see TODO_LIST).
@@ -28,7 +28,7 @@ PasteBot-style paste workflow for Dux Shell (Quickshell; the shell was renamed f
 - `module.nix` — HM module, parameterized over `pluginSrc` (imported via `homeModules.dms-paste`)
 - `patch.nix` — `lib.patchDms pkgs dux-shell` (composable `overrideAttrs`, both layouts)
 - `patch-clipboard.sh` — the actual anchoring/editing script (shared by both layouts and by the checks)
-- `tests/fixtures/ClipboardEntry.qml` — upstream-shaped v2.1.2 QML the `patch-contract` and `qml-preflight` checks build/parse against; `tests/fixtures/ClipboardEntry.patched.qml` is the committed golden output the patcher must reproduce byte for byte
+- `tests/fixtures/ClipboardEntry.qml` (v2.1.2) and `tests/fixtures/ClipboardEntry-2.2.qml` (2.2-beta) — upstream-shaped QML the `patch-contract` and `qml-preflight` checks build/parse against; the matching `.patched.qml` files are the committed golden outputs the patcher must reproduce byte for byte
 - `tests/fixtures/plugin-schema-2.1.2.json` — copy of upstream's plugin manifest schema (dprint normalises its whitespace; compare against the tarball semantically with a JSON load, not `diff`; rewrite the filename when re-copying)
 - `tests/plugin-logic/`, `tests/plugin-contract.mjs`, `tests/plugin-manifest-check.py`, `tests/features-counts.sh`, `tests/qml-preflight.sh`, `tests/anchors.sh` — the node harness (logic + plugin surface) and the doc/QML gates (all wired as flake checks)
 
@@ -42,7 +42,7 @@ BuildFlow runs oxfmt over the JS; `.oxfmtrc.json` exists solely to keep it off `
 
 ### Verifying the patcher against the real package
 
-The fixture builds cover the anchors; two impure builds cover both real layouts (run them before a release that touches `patch-clipboard.sh`):
+The fixture builds cover the anchors; two impure builds cover both real layouts (run them before a release that touches `patch-clipboard.sh`). Each layout currently ships a different shell shape: nixpkgs (embedded) is 2.1.2, the shell's own flake (installed) is 2.2-beta:
 
 ```bash
 # embedded layout: nixpkgs dux-shell bakes quickshell/ into the Go binary
@@ -50,11 +50,11 @@ out=$(nix build --impure --no-link --print-out-paths --expr 'let f = builtins.ge
 grep -ac 'visible: entryType !== "text"' "$out/bin/.dms-wrapped"   # expect 1
 
 # installed layout: the shell's own flake package, QML under share/quickshell/dms
-out=$(nix build --impure --no-link --print-out-paths --expr 'let f = builtins.getFlake "'"$PWD"'"; pkgs = import f.inputs.nixpkgs { system = "x86_64-linux"; }; shell = (builtins.getFlake "github:duxlabs-dev/dux-shell/v2.1.2").packages.x86_64-linux.default; in f.lib.patchDms pkgs shell')
+out=$(nix build --impure --no-link --print-out-paths --expr 'let f = builtins.getFlake "'"$PWD"'"; pkgs = import f.inputs.nixpkgs { system = "x86_64-linux"; }; shell = (builtins.getFlake "github:duxlabs-dev/dux-shell").packages.x86_64-linux.default; in f.lib.patchDms pkgs shell')
 grep -n 'visible: entryType !== "text"\|maximumLineCount: 2' "$out/share/quickshell/dms/Modals/Clipboard/ClipboardEntry.qml"
 ```
 
-Both verified green 2026-12-03: the embedded leg against nixpkgs `dux-shell` 2.1.2, the installed leg against `duxlabs-dev/dux-shell/v2.1.2` (patched QML at lines 192/206 of the installed `ClipboardEntry.qml`). **The shell's master drifted past 2.1.2:** at `ae8b899` (2.2-beta) the preview expression became `maximumLineCount: entryType === "long_text" && Theme.densityLevel > -2 ? 2 : 1`, so the preview anchor no longer matches and the build fails loudly — by design, and the signal that the anchors must be ported before a 2.2-based nixpkgs lands (TODO_LIST). The caption leg still matched.
+Verified green 2026-12-03: the embedded leg against nixpkgs `dux-shell` 2.1.2, the installed leg against the shell's master `80cfeba` (2.2-beta; patched QML at lines 250/264 of the installed `ClipboardEntry.qml`); earlier the same day the installed leg was green against `v2.1.2` (lines 192/206). **The patcher accepts two upstream shapes:** 2.1.2's preview expression `? 3 + Math.min(0, Theme.densityLevel) : 1` and 2.2-beta's `&& Theme.densityLevel > -2 ? 2 : 1` (one `sed -e` each; a third expression fails the guard). On 2.2 the preview leg only widens the two lines from `long_text` to every entry type. When master moves again, re-fetch the file and add the new expression with its own fixture + golden before a 2.2 nixpkgs bump lands.
 
 ## Release ritual
 

@@ -1,6 +1,6 @@
 # Composable patcher for the Dux Shell package (formerly DankMaterialShell):
 # clipboard-modal cleanliness (PasteBot-parity pass, refreshed for Dux Shell
-# v2.1.2 on 2026-12-03).
+# v2.1.2 and the 2.2-beta master on 2026-12-03).
 #
 # Usage (compose with your own overrides):
 #   dms-paste.lib.patchDms pkgs dux-shell
