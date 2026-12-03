@@ -256,6 +256,24 @@
                 # Idempotent: a second run must not duplicate the visible line.
                 sh ${./patch-clipboard.sh} "$worked/Clipboard"
                 [ "$(grep -c 'visible: entryType !== "text"' "$worked/Clipboard/ClipboardEntry.qml")" = "1" ]
+                # Golden file: the output must equal the committed expected
+                # result byte for byte. The greps above only prove a string is
+                # present; this proves WHERE it landed. (The first anchor
+                # revision inserted `visible:` inside the JS binding block —
+                # every grep still passed, only a diff catches that.)
+                diff -u ${./tests/fixtures/ClipboardEntry.patched.qml} "$worked/Clipboard/ClipboardEntry.qml"
+
+                # Golden self-test: move the inserted line above the binding's
+                # close brace (the "inside the JS block" shape: it parses but
+                # does nothing) — the diff MUST reject it.
+                wrong="$(mktemp -d)"
+                cp ${./tests/fixtures/ClipboardEntry.patched.qml} "$wrong/ClipboardEntry.qml"
+                chmod u+w "$wrong/ClipboardEntry.qml"
+                perl -0pi -e 's/(\n                \}\n)(                visible: entryType !== "text"\n)/$2$1/' "$wrong/ClipboardEntry.qml"
+                if diff -u ${./tests/fixtures/ClipboardEntry.patched.qml} "$wrong/ClipboardEntry.qml" >/dev/null 2>&1; then
+                  echo "FAIL: golden diff accepted the wrong-position insertion (self-test leg broken?)"
+                  exit 1
+                fi
 
                 # Drift leg 1: caption anchor renamed upstream.
                 drift="$(mktemp -d)"
