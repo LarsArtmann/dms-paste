@@ -12,6 +12,8 @@ This project adheres to [Keep a Changelog](https://keepachangelog.com/); version
 - `patch-clipboard.sh`: the modal patcher's anchors and guards extracted into one script shared by both upstream packaging layouts and by every check, with an idempotency guard so a second run cannot duplicate the injected `visible:` line.
 - `checks.patch-contract` now really builds both upstream layouts (installed QML tree in `postInstall`, embedded-shell source tree in `preBuild`) and adds three self-test legs: a renamed caption anchor, a rewritten preview anchor and a directory without `ClipboardEntry.qml` must each make the patcher fail, not silently no-op. `checks.qml-preflight` also parse-checks the patcher's output.
 - AGENTS documents how to verify the patcher against the real package (`nix build` of `lib.patchDms pkgs.dux-shell` plus a grep on the wrapped binary); verified green against nixpkgs `dux-shell` 2.1.2 on 2026-12-03.
+- `checks.plugin-contract`: `plugin.json` is validated against a vendored byte copy of upstream's manifest schema (`tests/fixtures/plugin-schema-2.1.2.json`), and the launcher QML surface the shell actually calls is asserted — `Item` root, `signal itemsChanged()` emitted when the async scan lands, `getItems`/`executeItem`/`getPasteArgs`, scheme-prefixed item icons, and the house rules (no wtype/ydotool/uinput, trash-not-rm with the empty-name guard, chmod 600). Four doctored copies prove each leg bites. Both v2 contract breaks and the invisible-icon defect would have been caught here without a compositor.
+- Golden-file check for the modal patcher: `tests/fixtures/ClipboardEntry.patched.qml` is the committed expected output and `checks.patch-contract` diffs the patcher against it (plus a self-test that the "inserted inside the JS binding block" shape must fail the diff). Greps prove a string is present; only a byte diff proves where it landed.
 
 ### Changed
 
@@ -22,6 +24,10 @@ This project adheres to [Keep a Changelog](https://keepachangelog.com/); version
 ### Removed
 
 - `tests/fixtures/ClipboardConstants.qml`: no patch anchor targets `ClipboardConstants.qml` any more, so the fixture had nothing left to guard.
+
+### Fixed
+
+- Launcher item icons drew nothing on Dux Shell v2: the launcher renders `item.icon` verbatim for the default icon type, so the plugin's bare Material names (`"save"`, `"delete"`, …) never resolved. Every item icon now carries its scheme (`"material:save"`, …). `plugin.json`'s own `icon` stays a bare catalog name — that field is the opposite case.
 
 ### Added (earlier in this cycle)
 
