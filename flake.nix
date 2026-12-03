@@ -129,7 +129,13 @@
             cp ${./tests/fixtures/ClipboardEntry.qml} source/quickshell/Modals/Clipboard/ClipboardEntry.qml
             cd source/core
           '';
-          dontBuild = true;
+          # The real package runs `make sync-shell` here; the fixture's job is
+          # only to run patchDms' preBuild hook, which must patch the sibling
+          # quickshell tree before that sync would bake it into the binary.
+          buildPhase = ''
+            runHook preBuild
+            runHook postBuild
+          '';
           installPhase = ''
             # patchDms' preBuild leg must have patched the sibling quickshell
             # tree before the real package's `make sync-shell` would run.
@@ -365,7 +371,7 @@
           anchors = pkgs.runCommand "dms-paste-anchors" { } ''
             bash ${./tests/anchors.sh} ${self}/FEATURES.md ${self}
             bad_line="$(mktemp -d)/FEATURES.md"
-            sed 's/SnippetsLogic\.js:18/SnippetsLogic.js:9988/' ${self}/FEATURES.md > "$bad_line"
+            sed 's/SnippetsLogic\.js:31/SnippetsLogic.js:9988/' ${self}/FEATURES.md > "$bad_line"
             if bash ${./tests/anchors.sh} "$bad_line" ${self} >/dev/null 2>&1; then
               echo "FAIL: anchors gate accepted a bogus line number (self-test leg broken?)"
               exit 1

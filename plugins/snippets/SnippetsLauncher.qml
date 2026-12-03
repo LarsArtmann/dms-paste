@@ -65,8 +65,8 @@ Item {
 
     // Async scan of the snippets directory. Records are framed with \x1e
     // (record separator) and \x1f (unit separator) so arbitrary multiline
-    // content round-trips safely. (Assigned to a property, not declared as a
-    // child: QtObject has no default property for children.)
+    // content round-trips safely. (Kept as property-assigned children so the
+    // functions above can name them; Item would also accept them as children.)
     property Process scanProcess: Process {
         id: scanProcess
         command: ["sh", "-c",
