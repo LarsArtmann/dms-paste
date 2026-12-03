@@ -61,10 +61,11 @@ An honest feature-by-feature status lives in [FEATURES.md](FEATURES.md); directi
 
 ```bash
 nix develop      # pinned dprint + nodejs + qmllint on PATH (what the checks use)
-nix flake check  # module-contract + patch-contract (real builds of both patch layouts + drift self-tests) + formatting + dprint + features-counts + plugin-logic + qml-preflight + anchors
+nix flake check  # module-contract + patch-contract (real builds of both patch layouts, drift self-tests, golden diff) + formatting + dprint + features-counts + plugin-logic + plugin-contract (manifest schema + launcher API) + qml-preflight + anchors
 nix fmt          # nix files (treefmt)
 dprint fmt       # json/yaml/markdown/dockerfile (from the devShell)
 node tests/plugin-logic/run-tests.mjs plugins/snippets/SnippetsLogic.js  # plugin logic harness
+node tests/plugin-contract.mjs plugins/snippets                                # manifest + launcher-API surface
 tests/qml-preflight.sh plugins/snippets                                        # QML parse preflight
 sh patch-clipboard.sh /path/to/Modals/Clipboard                                # run the modal patcher alone
 ```
