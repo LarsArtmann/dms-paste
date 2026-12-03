@@ -248,23 +248,29 @@
                 # derivation would not evaluate here if it had not built.
 
                 # One golden leg per upstream shape (2.1.2, 2.2-beta).
-                ${lib.concatMapStrings (shape: ''
-                  worked="$(mktemp -d)"
-                  mkdir -p "$worked/Clipboard"
-                  cp ${./tests/fixtures + "/${shape}.qml"} "$worked/Clipboard/ClipboardEntry.qml"
-                  sh ${./patch-clipboard.sh} "$worked/Clipboard"
-                  grep -q 'visible: entryType !== "text"' "$worked/Clipboard/ClipboardEntry.qml"
-                  grep -q 'maximumLineCount: 2' "$worked/Clipboard/ClipboardEntry.qml"
-                  # Idempotent: a second run must not duplicate the visible line.
-                  sh ${./patch-clipboard.sh} "$worked/Clipboard"
-                  [ "$(grep -c 'visible: entryType !== "text"' "$worked/Clipboard/ClipboardEntry.qml")" = "1" ]
-                  # Golden file: the output must equal the committed expected
-                  # result byte for byte. The greps above only prove a string is
-                  # present; this proves WHERE it landed. (The first anchor
-                  # revision inserted `visible:` inside the JS binding block —
-                  # every grep still passed, only a diff catches that.)
-                  diff -u ${./tests/fixtures + "/${shape}.patched.qml"} "$worked/Clipboard/ClipboardEntry.qml"
-                '') [ "ClipboardEntry" "ClipboardEntry-2.2" ]}
+                ${nixpkgs.lib.concatMapStrings
+                  (shape: ''
+                    worked="$(mktemp -d)"
+                    mkdir -p "$worked/Clipboard"
+                    cp ${./tests/fixtures + "/${shape}.qml"} "$worked/Clipboard/ClipboardEntry.qml"
+                    sh ${./patch-clipboard.sh} "$worked/Clipboard"
+                    grep -q 'visible: entryType !== "text"' "$worked/Clipboard/ClipboardEntry.qml"
+                    grep -q 'maximumLineCount: 2' "$worked/Clipboard/ClipboardEntry.qml"
+                    # Idempotent: a second run must not duplicate the visible line.
+                    sh ${./patch-clipboard.sh} "$worked/Clipboard"
+                    [ "$(grep -c 'visible: entryType !== "text"' "$worked/Clipboard/ClipboardEntry.qml")" = "1" ]
+                    # Golden file: the output must equal the committed expected
+                    # result byte for byte. The greps above only prove a string is
+                    # present; this proves WHERE it landed. (The first anchor
+                    # revision inserted `visible:` inside the JS binding block —
+                    # every grep still passed, only a diff catches that.)
+                    diff -u ${./tests/fixtures + "/${shape}.patched.qml"} "$worked/Clipboard/ClipboardEntry.qml"
+                  '')
+                  [
+                    "ClipboardEntry"
+                    "ClipboardEntry-2.2"
+                  ]
+                }
 
                 # Golden self-test: move the inserted line above the binding's
                 # close brace (the "inside the JS block" shape: it parses but
@@ -458,12 +464,18 @@
                 bash ${./tests/qml-preflight.sh} ${./tests/fixtures}
                 # The patched fixture must still parse: the patch legs edit
                 # QML bindings, so a malformed insertion fails here.
-                ${lib.concatMapStrings (shape: ''
-                  patched="$(mktemp -d)"
-                  cp ${./tests/fixtures + "/${shape}.qml"} "$patched/ClipboardEntry.qml"
-                  sh ${./patch-clipboard.sh} "$patched"
-                  bash ${./tests/qml-preflight.sh} "$patched"
-                '') [ "ClipboardEntry" "ClipboardEntry-2.2" ]}
+                ${nixpkgs.lib.concatMapStrings
+                  (shape: ''
+                    patched="$(mktemp -d)"
+                    cp ${./tests/fixtures + "/${shape}.qml"} "$patched/ClipboardEntry.qml"
+                    sh ${./patch-clipboard.sh} "$patched"
+                    bash ${./tests/qml-preflight.sh} "$patched"
+                  '')
+                  [
+                    "ClipboardEntry"
+                    "ClipboardEntry-2.2"
+                  ]
+                }
                 # Self-test: a parse-broken file must fail the same script.
                 broken="$(mktemp -d)"
                 printf 'Item {\n  broken here\n' > "$broken/Broken.qml"
