@@ -126,7 +126,8 @@
           # core/, the QML source tree is its sibling quickshell/.
           unpackPhase = ''
             mkdir -p source/core source/quickshell/Modals/Clipboard
-            cp ${./tests/fixtures/ClipboardEntry.qml} source/quickshell/Modals/Clipboard/ClipboardEntry.qml
+            # The 2.2 shape, so each layout exercises one upstream expression.
+            cp ${./tests/fixtures/ClipboardEntry-2.2.qml} source/quickshell/Modals/Clipboard/ClipboardEntry.qml
             cd source/core
           '';
           # The real package runs `make sync-shell` here; the fixture's job is
