@@ -37,7 +37,7 @@ Item {
     property string snippetsDir: "~/.local/share/snippets"
 
     property var snippets: []           // [{ fileName, name, content, preview }]
-    // Persisted through PluginService state (paste-snippets_state.json under
+    // Persisted through PluginService state (pasteSnippets_state.json under
     // ~/.local/state/dms/plugins) on Dux Shell v2.x. The 1.6.x state writer
     // was broken upstream (issue #3611, fixed by PR #3733, released in
     // v2.0.0); the typeof guards below keep this plugin loading on an older
@@ -49,11 +49,11 @@ Item {
     function loadSettings() {
         if (!pluginService)
             return;
-        const dir = pluginService.loadPluginData("paste-snippets", "snippetsDir", snippetsDir);
+        const dir = pluginService.loadPluginData("pasteSnippets", "snippetsDir", snippetsDir);
         if (dir && dir.trim().length > 0)
             snippetsDir = dir.trim();
         if (typeof pluginService.loadPluginState === "function")
-            recentFiles = Logic.sanitizeRecents(pluginService.loadPluginState("paste-snippets", "recentFiles", []));
+            recentFiles = Logic.sanitizeRecents(pluginService.loadPluginState("pasteSnippets", "recentFiles", []));
         refresh();
     }
 
@@ -227,7 +227,7 @@ Item {
         // Re-sort eagerly: the launcher renders `snippets` between scans.
         snippets = Logic.sortByRecency(snippets, recentFiles);
         if (pluginService && typeof pluginService.savePluginState === "function")
-            pluginService.savePluginState("paste-snippets", "recentFiles", recentFiles);
+            pluginService.savePluginState("pasteSnippets", "recentFiles", recentFiles);
         itemsChanged();
     }
 

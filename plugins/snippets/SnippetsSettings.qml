@@ -4,7 +4,7 @@ import qs.Widgets
 
 PluginSettings {
     id: root
-    pluginId: "paste-snippets"
+    pluginId: "pasteSnippets"
 
     StringSetting {
         settingKey: "snippetsDir"
