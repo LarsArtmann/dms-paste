@@ -7,12 +7,13 @@ The schema in tests/fixtures/ is a byte-identical copy of upstream
 quickshell/PLUGINS/plugin-schema.json; re-copy it (and rename it to the new
 version) when the shell release notes the manifest changed.
 
---id-pattern exists for exactly one deviation: this plugin's published id
-("paste-snippets") is hyphenated while the schema asks for camelCase. The id
-is baked into consumer config (plugins."paste-snippets"), the plugin settings
-key and the state file name, so renaming it is a cross-repo migration, not a
-schema fix (TODO_LIST carries the decision). Everything else is validated
-verbatim, so a missing/renamed/ill-typed field still fails the build.
+--id-pattern exists as a generic override hatch; the plugin currently needs
+no override: the published id ("pasteSnippets") follows the schema's camelCase
+pattern since the 2026-12-20 rename (was "paste-snippets", validated then via
+this flag's hyphen pattern). The id is baked into consumer config
+(plugins."pasteSnippets"), the plugin settings key and the state file name.
+Everything else is validated verbatim, so a missing/renamed/ill-typed field
+still fails the build.
 """
 
 import argparse
