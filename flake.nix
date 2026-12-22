@@ -395,12 +395,10 @@
               }
               ''
                 schema=${./tests/fixtures/plugin-schema-2.1.2.json}
-                # The one deliberate deviation: this plugin's published id is
-                # hyphenated while the schema asks for camelCase. Renaming it
-                # touches consumer config, the settings key and the state file
-                # name, so it is a migration decision (TODO_LIST), not a fix.
-                python3 ${./tests/plugin-manifest-check.py} "$schema" ${./plugins/snippets/plugin.json} \
-                  --id-pattern '^[a-z][a-z0-9-]*$'
+                # The id follows the schema's camelCase pattern since the
+                # 2026-12-20 rename (paste-snippets → pasteSnippets); the
+                # former --id-pattern hyphen deviation is retired with it.
+                python3 ${./tests/plugin-manifest-check.py} "$schema" ${./plugins/snippets/plugin.json}
                 node ${./tests/plugin-contract.mjs} ${./plugins/snippets}
 
                 doctored="$(mktemp -d)"
