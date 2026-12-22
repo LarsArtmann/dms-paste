@@ -196,12 +196,12 @@
           module-contract =
             pkgs.runCommand "dms-paste-module-contract"
               {
-                pluginRegistered = toString (dms.plugins ? "paste-snippets");
+                pluginRegistered = toString (dms.plugins ? "pasteSnippets");
                 srcCarriesPluginJson = toString (
-                  builtins.pathExists (dms.plugins.paste-snippets.src + "/plugin.json")
+                  builtins.pathExists (dms.plugins.pasteSnippets.src + "/plugin.json")
                 );
                 snippetsDirWired = toString (
-                  dms.plugins.paste-snippets.settings.snippetsDir == "~/.local/share/snippets"
+                  dms.plugins.pasteSnippets.settings.snippetsDir == "~/.local/share/snippets"
                 );
                 maxHistoryWired = toString (dms.clipboardSettings.maxHistory or null == 100000);
                 clipboardSizeWired = toString (dms.settings.clipboardSize or null == "large");
