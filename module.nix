@@ -60,7 +60,10 @@ in
       # snippet, ":s -name" trashes matching snippets. Paste actions reuse
       # the shell's clipboard daemon (dms cl copy + send-paste) — no
       # wtype/ydotool/uinput.
-      plugins.paste-snippets = {
+      # Key = the manifest id (DMS keys the enabled flag and the state file by
+      # the id, so a hyphenated key would register a second, never-enabled
+      # plugin entry after the 2026-12-20 camelCase rename).
+      plugins.pasteSnippets = {
         src = pluginSrc;
         settings.snippetsDir = cfg.snippetsDir;
       };
